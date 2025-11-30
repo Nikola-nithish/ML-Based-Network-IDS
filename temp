@@ -1,0 +1,12 @@
+/var/www/html/nids/
+├── app.py                # Flask app: runs web server + NIDS thread
+├── ids_module.py         # Detection engine: parses logs, ML model, traffic window
+├── conn.log              # Live Zeek connection log
+
+├── models/               # Machine-learning files
+│   ├── rf_model.pkl        # Random Forest model
+│   ├── label_encoder.pkl   # Label encoder
+│   └── model_columns.pkl   # Feature column list
+
+└── templates/            # Frontend templates
+    └── index.html          # Web dashboard (Wazuh-style)
