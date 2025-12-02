@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>SEC-AUDIT-{{ meta.case_id }}</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&family=Roboto:wght@300;400;700&display=swap');
+        
+        body { 
+            font-family: 'Roboto', sans-serif; 
+            color: #111; 
+            line-height: 1.5; 
+            padding: 40px; 
+            max-width: 900px; 
+            margin: 0 auto; 
+            background: #fff; 
+        }
+        
+        /* --- BUTTON CONTAINER (New) --- */
+        /* Keeps the button separate from the document header */
+        .controls {
+            text-align: right;
+            margin-bottom: 20px;
+            border-bottom: 1px dashed #ccc; /* Visual separator for screen only */
+            padding-bottom: 10px;
+        }
+
+        /* Header */
+        .report-header { 
+            border-bottom: 3px solid #000; 
+            padding-bottom: 20px; 
+            margin-bottom: 40px; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: flex-end; 
+        }
+        
+        .org-name { 
+            /* Decreased font size as requested */
+            font-size: 22px; 
+            font-weight: 900; 
+            letter-spacing: 1px; 
+            text-transform: uppercase; 
+            color: #000;
+        }
+        
+        .report-title { 
+            font-size: 14px; 
+            color: #555; 
+            text-align: right; 
+            text-transform: uppercase; 
+            line-height: 1.4;
+        }
+        
+        /* Sections */
+        h2 { font-size: 18px; text-transform: uppercase; border-bottom: 1px solid #999; padding-bottom: 5px; margin-top: 40px; color: #333; }
+        h3 { font-size: 14px; font-weight: 700; color: #555; margin-top: 20px; margin-bottom: 5px; }
+        
+        /* Tables */
+        .info-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 20px; }
+        .info-table td { border: 1px solid #ddd; padding: 8px; vertical-align: top; }
+        .info-label { background: #f4f4f4; font-weight: bold; width: 30%; color: #444; }
+        .monospace { font-family: 'Roboto Mono', monospace; font-size: 12px; }
+        
+        /* Evidence Log */
+        .log-table { width: 100%; border-collapse: collapse; font-size: 11px; font-family: 'Roboto Mono', monospace; }
+        .log-table th { background: #222; color: #fff; text-align: left; padding: 8px; text-transform: uppercase; }
+        .log-table td { border-bottom: 1px solid #ddd; padding: 6px 8px; }
+        .log-table tr:nth-child(even) { background-color: #f9f9f9; }
+        
+        /* Badges */
+        .sev-crit { font-weight: bold; color: #d00; }
+        .sev-high { font-weight: bold; color: #e67e22; }
+        
+        /* Print Controls */
+        .btn-print { 
+            background: #222; 
+            color: #fff; 
+            border: none; 
+            padding: 8px 16px; 
+            cursor: pointer; 
+            font-weight: bold; 
+            font-size: 12px;
+            border-radius: 4px;
+        }
+        .btn-print:hover { background: #444; }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { padding: 0; margin: 0; }
+            .report-header { margin-top: 0; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Button is now outside the report header flow -->
+    <div class="controls no-print">
+        <button class="btn-print" onclick="window.print()">🖨️ PRINT OFFICIAL RECORD</button>
+    </div>
+
+    <div class="report-header">
+        <!-- Main Title -->
+        <div class="org-name">INCIDENT REPORT AND TIMELINE</div>
+        
+        <!-- Subtitle / Meta -->
+        <div class="report-title">
+            Automated Forensic Incident Audit<br>
+            <span class="monospace">REF-ID: {{ meta.case_id }}</span>
+        </div>
+    </div>
+
+    <h2>1. Chain of Custody & Environment</h2>
+    <table class="info-table">
+        <tr>
+            <td class="info-label">Case ID</td>
+            <td>{{ meta.case_id }}</td>
+        </tr>
+        <tr>
+            <td class="info-label">Date Generated (UTC)</td>
+            <td>{{ meta.generated_at }}</td>
+        </tr>
+        <tr>
+            <td class="info-label">Analyst / Host</td>
+            <td>{{ meta.system.node }} ({{ meta.system.os }})</td>
+        </tr>
+        <tr>
+            <td class="info-label">Detection Engine Hash (MD5)</td>
+            <td class="monospace">{{ meta.model_hash }}</td>
+        </tr>
+        <tr>
+            <td class="info-label">Evidence Log Hash (SHA256)</td>
+            <td class="monospace">{{ meta.log_hash }}</td>
+        </tr>
+    </table>
+
+    <h2>2. Incident Executive Summary</h2>
+    <p>
+        The automated Network Intrusion Detection System (NIDS) monitored network traffic on interface <strong>wlp1s0</strong>. 
+        Traffic flow analysis identified <strong>{{ stats.total }}</strong> anomalies matching known attack signatures or volumetric flood patterns.
+    </p>
+    <table class="info-table">
+        <tr>
+            <td class="info-label">Critical Threats (DDoS)</td>
+            <td class="sev-crit">{{ stats.ddos }} events</td>
+        </tr>
+        <tr>
+            <td class="info-label">Reconnaissance (Scans)</td>
+            <td class="sev-high">{{ stats.portscan }} events</td>
+        </tr>
+        <tr>
+            <td class="info-label">Credential Attacks (Brute Force)</td>
+            <td>{{ stats.bruteforce }} events</td>
+        </tr>
+    </table>
+
+    <h2>3. Technical Evidence Log</h2>
+    <p style="font-size: 12px; color: #666; margin-bottom: 15px;">
+        The following table itemizes the detected anomalies chronologically. 
+        "Source" indicates the originating IP address. "Confidence" denotes the ML model's probability score or volumetric threshold confirmation.
+    </p>
+    
+    <table class="log-table">
+        <thead>
+            <tr>
+                <th>Timestamp</th>
+                <th>Classification</th>
+                <th>Confidence</th>
+                <th>Source IP</th>
+                <th>Target IP</th>
+                <th>Signature / Details</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for i in incidents %}
+            <tr>
+                <td>{{ i.timestamp }}</td>
+                <td>
+                    {% if "DDoS" in i.type %}<strong>DDoS</strong>
+                    {% elif "PortScan" in i.type %}PORTSCAN
+                    {% else %}{{ i.type }}{% endif %}
+                </td>
+                <td>{{ i.conf }}</td>
+                <td>{{ i.src }}</td>
+                <td>{{ i.dst or 'Gateway' }}</td>
+                <td>{{ i.subtype }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <div style="margin-top: 60px; border-top: 1px solid #000; padding-top: 10px; font-size: 11px;">
+        <strong>Certification of Automated Generation:</strong><br>
+        This document was generated automatically by the NIDS Sentinel framework based on real-time network telemetry. 
+        The hashes provided in Section 1 may be used to verify the integrity of the source data files.
+    </div>
+</body>
+</html> 
