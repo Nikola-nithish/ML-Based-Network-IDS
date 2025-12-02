@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NIDS Configuration</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #1a1b26;
+            color: #a9b1d6;
+            font-family: 'Segoe UI', sans-serif;
+            margin: 0;
+            display: flex;
+        }
+        .sidebar {
+            width: 240px;
+            background-color: #13141f;
+            border-right: 1px solid #414868;
+            padding: 20px;
+            height: 100vh;
+        }
+        .logo { font-size: 1.5rem; font-weight: bold; color: #7aa2f7; margin-bottom: 40px; }
+        .nav-item { padding: 12px 15px; margin-bottom: 5px; border-radius: 6px; cursor: pointer; color: #787c99; display: flex; gap: 10px; text-decoration: none; }
+        .nav-item:hover, .nav-item.active { background-color: rgba(122, 162, 247, 0.1); color: #7aa2f7; }
+        
+        .content { padding: 40px; flex: 1; }
+        h2 { border-bottom: 1px solid #414868; padding-bottom: 10px; margin-bottom: 30px; }
+        
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; color: #c0caf5; font-weight: bold; }
+        input[type="text"], input[type="number"] {
+            width: 100%; padding: 10px; background: #24283b; border: 1px solid #414868; color: white; border-radius: 4px;
+        }
+        .btn-save {
+            background: #238636; color: white; border: none; padding: 12px 24px; border-radius: 4px; cursor: pointer; font-weight: bold; margin-top: 20px;
+        }
+        .btn-save:hover { background: #2ea043; }
+        .flash { padding: 15px; margin-bottom: 20px; border-radius: 4px; background: rgba(158, 206, 106, 0.2); color: #9ece6a; border: 1px solid #9ece6a; }
+    </style>
+</head>
+<body>
+    <div class="sidebar">
+        <div class="logo"><i class="fas fa-shield-alt"></i> NIDS Sentinel</div>
+        <a href="/" class="nav-item"><i class="fas fa-tachometer-alt"></i> Dashboard</a>
+        <a href="/report" target="_blank" class="nav-item"><i class="fas fa-file-contract"></i> Reports</a>
+        <a href="/config" class="nav-item active"><i class="fas fa-cog"></i> Configuration</a>
+        <a href="/logout" class="nav-item" style="color: #f7768e; margin-top: auto;"><i class="fas fa-sign-out-alt"></i> Logout</a>
+    </div>
+
+    <div class="content">
+        <h2>⚙️ System Configuration</h2>
+        
+        {% with messages = get_flashed_messages() %}
+            {% if messages %}
+                <div class="flash">{{ messages[0] }}</div>
+            {% endif %}
+        {% endwith %}
+
+        <form method="POST">
+            <div class="form-group">
+                <label>Whitelist IPs (Comma Separated)</label>
+                <input type="text" name="whitelist" value="{{ config.WHITELIST_IPS | join(', ') }}">
+                <small style="color: #565f89;">Traffic from these IPs will be ignored.</small>
+            </div>
+
+            <div class="form-group">
+                <label>DDoS Packet Threshold (Packets per 2s)</label>
+                <input type="number" name="ddos_threshold" value="{{ config.DDoS_THRESHOLD_COUNT }}">
+            </div>
+
+            <div class="form-group">
+                <label>ML Confidence Threshold (0.0 - 1.0)</label>
+                <input type="number" step="0.01" min="0" max="1" name="confidence" value="{{ config.CONFIDENCE_THRESHOLD }}">
+            </div>
+
+            <div class="form-group">
+                <label>Analysis Window (Seconds)</label>
+                <input type="number" step="0.1" name="window" value="{{ config.WINDOW_SECONDS }}">
+            </div>
+
+            <button type="submit" class="btn-save">Save Changes</button>
+        </form>
+    </div>
+</body>
+</html>

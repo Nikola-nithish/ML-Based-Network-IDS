@@ -20,6 +20,7 @@
             --accent-yellow: #e0af68;
             --border-color: #414868;
             --console-bg: #0f0f14;
+            --console-text: #00ff9d;
         }
 
         body {
@@ -215,7 +216,6 @@
     </style>
 </head>
 <body>
-   
     <!-- Sidebar -->
     <div class="sidebar">
         <div class="logo">
@@ -236,7 +236,9 @@
 
         <!-- Configuration only for Admin -->
         {% if user == 'admin' %}
-        <div class="nav-item"><i class="fas fa-cog"></i> Configuration</div>
+        <a href="/config" style="text-decoration: none;">
+            <div class="nav-item"><i class="fas fa-cog"></i> Configuration</div>
+        </a>
         {% endif %}
 
         <a href="/logout" style="text-decoration: none; margin-top: auto;">
