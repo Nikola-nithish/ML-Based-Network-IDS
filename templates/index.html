@@ -215,20 +215,33 @@
     </style>
 </head>
 <body>
+   
     <!-- Sidebar -->
     <div class="sidebar">
         <div class="logo">
-            <i class="fas fa-shield-alt"></i>Dashboard
+            <i class="fas fa-shield-alt"></i> NIDS Dashboard
         </div>
+        
+        <!-- User Profile -->
+        <div style="padding: 0 15px 20px 15px; border-bottom: 1px solid var(--border-color); margin-bottom: 20px;">
+            <div style="font-weight: bold; color: var(--text-primary);">{{ user|upper }}</div>
+            <div style="font-size: 0.8em; color: var(--accent-blue);">{{ role }}</div>
+        </div>
+
         <div class="nav-item active"><i class="fas fa-tachometer-alt"></i> Dashboard</div>
-        <div class="nav-item"><i class="fas fa-chart-bar"></i> Analytics</div>
-
+        
         <a href="/report" target="_blank" style="text-decoration: none;">
-    <div class="nav-item"><i class="fas fa-file-contract"></i> Reports</div>
-</a>
+            <div class="nav-item"><i class="fas fa-file-contract"></i> Reports</div>
+        </a>
 
-
+        <!-- Configuration only for Admin -->
+        {% if user == 'admin' %}
         <div class="nav-item"><i class="fas fa-cog"></i> Configuration</div>
+        {% endif %}
+
+        <a href="/logout" style="text-decoration: none; margin-top: auto;">
+            <div class="nav-item" style="color: var(--accent-red);"><i class="fas fa-sign-out-alt"></i> Logout</div>
+        </a>
     </div>
 
     <!-- Main Content -->
