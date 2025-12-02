@@ -1,2 +1,2 @@
 *.log
-!conn.log
+#!conn.log
