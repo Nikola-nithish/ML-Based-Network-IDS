@@ -6,7 +6,7 @@ import json
 
 app = Flask(__name__)
 
-# Start the NIDS engine in a separate thread so it doesn't block the web server
+# Start the NIDS engine
 nids_thread = threading.Thread(target=ids_module.start_nids_engine, daemon=True)
 nids_thread.start()
 
@@ -14,17 +14,31 @@ nids_thread.start()
 def index():
     return render_template('index.html')
 
+@app.route('/report')
+def report():
+    """Generates a printable HTML report of all incidents."""
+    # Get copy of history
+    incidents = list(ids_module.alert_history)
+    # Sort by time desc
+    incidents.reverse()
+    
+    stats = {
+        "total": len(incidents),
+        "ddos": sum(1 for i in incidents if "DDoS" in i['type']),
+        "portscan": sum(1 for i in incidents if "PortScan" in i['type']),
+        "bruteforce": sum(1 for i in incidents if "BruteForce" in i['type']),
+    }
+    
+    return render_template('report.html', incidents=incidents, stats=stats, date=time.strftime("%Y-%m-%d %H:%M:%S"))
+
 @app.route('/stream')
 def stream():
-    """Server-Sent Events (SSE) endpoint to push alerts to the browser."""
     def event_stream():
         while True:
-            # Check for new alerts in the queue
             if not ids_module.alert_queue.empty():
                 alert = ids_module.alert_queue.get()
-                # Format as SSE data
                 yield f"data: {json.dumps(alert)}\n\n"
-            time.sleep(0.1) # Prevent CPU spinning
+            time.sleep(0.1)
     return Response(event_stream(), mimetype="text/event-stream")
 
 if __name__ == '__main__':

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Wazuh-Lite NIDS Dashboard</title>
+    <title>NIDS Dashboard</title>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
@@ -218,11 +218,16 @@
     <!-- Sidebar -->
     <div class="sidebar">
         <div class="logo">
-            <i class="fas fa-shield-alt"></i> NIDS Sentinel
+            <i class="fas fa-shield-alt"></i>Dashboard
         </div>
         <div class="nav-item active"><i class="fas fa-tachometer-alt"></i> Dashboard</div>
         <div class="nav-item"><i class="fas fa-chart-bar"></i> Analytics</div>
-        <div class="nav-item"><i class="fas fa-file-contract"></i> Reports</div>
+
+        <a href="/report" target="_blank" style="text-decoration: none;">
+    <div class="nav-item"><i class="fas fa-file-contract"></i> Reports</div>
+</a>
+
+
         <div class="nav-item"><i class="fas fa-cog"></i> Configuration</div>
     </div>
 

@@ -17,11 +17,24 @@ COLS_PATH = 'models/model_columns.pkl'
 # Add Laptop IP here to prevent self-flagging
 WHITELIST_IPS = ["10.106.222.64", "127.0.0.1", "::1"] 
 WINDOW_SECONDS = 2.0
-DDoS_THRESHOLD_COUNT = 100
+DDoS_THRESHOLD_COUNT = 100 # Reverted to 100 as per your previous working state
 CONFIDENCE_THRESHOLD = 0.60
 
 # Global Queue for passing alerts to the Web Server
 alert_queue = queue.Queue()
+alert_history = deque(maxlen=1000)
+
+def calculate_file_hash(filepath):
+    """Calculates SHA256 hash of the log file for forensic integrity."""
+    import hashlib
+    sha256_hash = hashlib.sha256()
+    try:
+        with open(filepath, "rb") as f:
+            for byte_block in iter(lambda: f.read(4096), b""):
+                sha256_hash.update(byte_block)
+        return sha256_hash.hexdigest()
+    except:
+        return "N/A (Live Stream)"
 
 class TrafficWindow:
     def __init__(self, window_duration):
@@ -35,16 +48,13 @@ class TrafficWindow:
         if state == 'S0': 
             self.syn_count += 1
 
-        # 2. Prune old packets (Critical Fix)
-        # Keep removing from the left as long as the oldest packet is too old
+        # 2. Prune old packets (This logic is correct and prevents infinite loops)
         while self.timestamps:
-            # Check if oldest packet is older than window_duration
             if timestamp - self.timestamps[0]['t'] > self.window_duration:
                 removed = self.timestamps.popleft()
                 if removed['state'] == 'S0': 
                     self.syn_count -= 1
             else:
-                # Oldest packet is within window, so all others are too. Stop.
                 break
     
     def check_ddos(self):
@@ -73,7 +83,7 @@ def process_flow(df, rf, le, cols):
         pred_idx = np.argmax(probs)
         label = le.inverse_transform([pred_idx])[0]
         
-        # Filter low confidence
+        # Simple threshold logic (Reverted from dynamic)
         if max_prob < CONFIDENCE_THRESHOLD: 
             return "BENIGN"
         return label
@@ -89,7 +99,6 @@ def start_nids_engine():
     
     print("🚀 NIDS Engine Started. Monitoring conn.log...")
     try:
-        # Tailing the log file
         proc = subprocess.Popen(['tail', '-F', 'conn.log'], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
         
         while True:
@@ -106,7 +115,7 @@ def start_nids_engine():
                 proto = data.get('proto')
                 service = data.get('service') or 'unknown'
                 
-                # --- LIVE LOG STREAMING ---
+                # Live Log Stream
                 log_event = {
                     "type": "LOG",
                     "timestamp": time.strftime("%H:%M:%S"),
@@ -118,12 +127,11 @@ def start_nids_engine():
                 }
                 alert_queue.put(log_event)
 
-                # Skip Whitelisted IPs (Like your own Laptop)
                 if src in WHITELIST_IPS: continue
 
                 now = time.time()
                 
-                # 1. Window Check (DDoS)
+                # 1. Update Window (Standard Order)
                 window.add_packet(now, data.get('conn_state'))
                 ddos_alert = window.check_ddos()
                 
@@ -137,10 +145,11 @@ def start_nids_engine():
                         "conf": "100%"
                     }
                     alert_queue.put(alert)
-                    # If it's a flood, we might want to skip ML to save CPU
+                    alert_history.append(alert)
+                    # Note: We continue here to prevent double-alerting on floods
                     continue
 
-                # 2. ML Check (PortScan / BruteForce)
+                # 2. ML Check
                 df = pd.DataFrame([data])
                 expected_cats = ['proto', 'service', 'conn_state', 'history']
                 for col in expected_cats:
@@ -165,6 +174,7 @@ def start_nids_engine():
                         "conf": "High"
                     }
                     alert_queue.put(alert)
+                    alert_history.append(alert)
 
             except json.JSONDecodeError:
                 pass
