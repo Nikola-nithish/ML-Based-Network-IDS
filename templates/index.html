@@ -122,6 +122,7 @@
         .stat-icon { align-self: flex-end; margin-top: -40px; font-size: 1.5rem; opacity: 0.5; }
 
         /* Chart */
+        /* Chart */
         .chart-container {
             grid-column: span 2;
             background-color: var(--card-bg);
@@ -129,8 +130,24 @@
             padding: 20px;
             border: 1px solid var(--border-color);
             height: 300px;
+
+            display: flex;
+            flex-direction: column;
         }
 
+        /* area that Chart.js should fill */
+        .chart-body {
+            flex: 1;
+            position: relative;     /* recommended by Chart.js */
+            min-height: 0;          /* avoid flex overflow issues */
+        }
+
+        .chart-body canvas {
+            width: 100% !important;
+            height: 100% !important; /* force canvas to stay inside chart-body */
+            display: block;
+        }
+ 
         /* Alerts Table */
         .table-container {
             grid-column: span 2;
@@ -279,10 +296,12 @@
             </div>
 
             <!-- Chart -->
-            <div class="chart-container">
+           <div class="chart-container">
                 <div class="panel-header">Traffic Anomaly Volume</div>
-                <canvas id="trafficChart"></canvas>
-            </div>
+                <div class="chart-body">
+                    <canvas id="trafficChart"></canvas>
+                </div>
+           </div> 
 
             <!-- Alerts Table -->
             <div class="table-container">
@@ -339,16 +358,23 @@
                     pointRadius: 0
                 }]
             },
-            options: {
+        options: {
                 responsive: true,
                 maintainAspectRatio: false,
                 plugins: { legend: { display: false } },
                 scales: {
-                    y: { beginAtZero: true, grid: { color: '#2c3046' }, ticks: { color: '#787c99' } },
+                    y: { 
+                        beginAtZero: true, 
+                        min: 0, // Force minimum to 0
+                        suggestedMax: 10,
+                        grid: { color: '#2c3046' }, 
+                        ticks: { color: '#787c99' } 
+                    },
                     x: { display: false }
                 },
                 animation: false
             }
+
         });
 
         // SSE Listener
@@ -421,12 +447,22 @@
         function updateChart(val) {
             const currentData = chart.data.datasets[0].data;
             currentData.shift();
-            currentData.push(currentData[currentData.length - 1] + val);
-            // Decay
-            if (currentData[currentData.length - 1] > 0) currentData[currentData.length - 1] -= 0.5;
+            
+            // Calculate new value
+            let newVal = currentData[currentData.length - 1] + val;
+            
+            // Decay logic
+            if (newVal > 0) {
+                 newVal -= 0.2; // Decay rate
+            }
+            
+            // Hard floor at 0 to prevent going below window
+            if (newVal < 0) newVal = 0;
+            
+            currentData.push(newVal);
             chart.update();
         }
-        
+
         // Decay chart automatically even if no alerts
         setInterval(() => {
              const currentData = chart.data.datasets[0].data;
