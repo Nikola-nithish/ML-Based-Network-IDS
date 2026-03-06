@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NIDS Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            /* Wazuh / Elastic inspired Dark Theme */
+            --bg-color: #1a1b26; 
+            --sidebar-bg: #13141f;
+            --card-bg: #24283b;
+            --text-primary: #a9b1d6;
+            --text-secondary: #787c99;
+            --accent-blue: #7aa2f7;
+            --accent-red: #f7768e;
+            --accent-green: #9ece6a;
+            --accent-yellow: #e0af68;
+            --border-color: #414868;
+            --console-bg: #0f0f14;
+            --console-text: #00ff9d;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-primary);
+            font-family: 'Inter', 'Segoe UI', sans-serif;
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            width: 240px;
+            background-color: var(--sidebar-bg);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            padding: 20px;
+        }
+
+        .logo {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: var(--accent-blue);
+            margin-bottom: 40px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .nav-item {
+            padding: 12px 15px;
+            margin-bottom: 5px;
+            border-radius: 6px;
+            cursor: pointer;
+            color: var(--text-secondary);
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .nav-item:hover, .nav-item.active {
+            background-color: rgba(122, 162, 247, 0.1);
+            color: var(--accent-blue);
+        }
+
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            padding: 30px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(158, 206, 106, 0.1);
+            color: var(--accent-green);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+        }
+
+        /* Grid Layout */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+
+        /* Stat Cards */
+        .stat-card {
+            background-color: var(--card-bg);
+            padding: 20px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .stat-title { color: var(--text-secondary); font-size: 0.9rem; font-weight: 500; }
+        .stat-value { font-size: 1.8rem; font-weight: 700; color: var(--text-primary); }
+        .stat-icon { align-self: flex-end; margin-top: -40px; font-size: 1.5rem; opacity: 0.5; }
+
+        /* Chart */
+        /* Chart */
+        .chart-container {
+            grid-column: span 2;
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            padding: 20px;
+            border: 1px solid var(--border-color);
+            height: 300px;
+
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* area that Chart.js should fill */
+        .chart-body {
+            flex: 1;
+            position: relative;     /* recommended by Chart.js */
+            min-height: 0;          /* avoid flex overflow issues */
+        }
+
+        .chart-body canvas {
+            width: 100% !important;
+            height: 100% !important; /* force canvas to stay inside chart-body */
+            display: block;
+        }
+ 
+        /* Alerts Table */
+        .table-container {
+            grid-column: span 2;
+            background-color: var(--card-bg);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            overflow: hidden;
+            height: 300px;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel-header {
+            padding: 15px 20px;
+            border-bottom: 1px solid var(--border-color);
+            font-weight: 600;
+            display: flex;
+            justify-content: space-between;
+            background-color: rgba(0,0,0,0.2);
+        }
+
+        /* Live Log Console */
+        .log-container {
+            grid-column: span 4;
+            background-color: var(--console-bg);
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            height: 250px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            font-family: 'Courier New', monospace;
+        }
+
+        .log-header {
+            padding: 10px 20px;
+            background-color: #1f2335;
+            border-bottom: 1px solid var(--border-color);
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .log-content {
+            flex: 1;
+            padding: 15px;
+            overflow-y: auto;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+
+        .log-line {
+            margin-bottom: 4px;
+            border-bottom: 1px solid #1f2335;
+            padding-bottom: 2px;
+            display: flex;
+            gap: 15px;
+        }
+        
+        .log-time { color: #565f89; min-width: 70px; }
+        .log-src { color: var(--accent-blue); min-width: 120px; }
+        .log-arrow { color: #565f89; }
+        .log-dst { color: var(--accent-yellow); min-width: 120px; }
+        .log-proto { color: #bb9af7; min-width: 50px; }
+        .log-info { color: #73daca; }
+
+        /* Table Styling */
+        .table-scroll { overflow-y: auto; flex: 1; }
+        table { width: 100%; border-collapse: collapse; }
+        th { text-align: left; padding: 12px 15px; color: var(--text-secondary); font-size: 0.8rem; font-weight: 600; position: sticky; top: 0; background: var(--card-bg); z-index: 1;}
+        td { padding: 10px 15px; border-bottom: 1px solid var(--border-color); font-size: 0.85rem; }
+
+        /* Badges */
+        .badge { padding: 3px 8px; border-radius: 4px; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; }
+        .badge-ddos { background: rgba(247, 118, 142, 0.2); color: var(--accent-red); }
+        .badge-portscan { background: rgba(224, 175, 104, 0.2); color: var(--accent-yellow); }
+        .badge-bruteforce { background: rgba(122, 162, 247, 0.2); color: var(--accent-blue); }
+
+        /* Animation */
+        .flash { animation: flash-anim 1s ease-out; }
+        @keyframes flash-anim { 0% { background-color: rgba(247, 118, 142, 0.2); } 100% { background-color: transparent; } }
+    </style>
+</head>
+<body>
+    <!-- Sidebar -->
+    <div class="sidebar">
+        <div class="logo">
+            <i class="fas fa-shield-alt"></i> NIDS Dashboard
+        </div>
+        
+        <!-- User Profile -->
+        <div style="padding: 0 15px 20px 15px; border-bottom: 1px solid var(--border-color); margin-bottom: 20px;">
+            <div style="font-weight: bold; color: var(--text-primary);">{{ user|upper }}</div>
+            <div style="font-size: 0.8em; color: var(--accent-blue);">{{ role }}</div>
+        </div>
+
+        <div class="nav-item active"><i class="fas fa-tachometer-alt"></i> Dashboard</div>
+        
+        <a href="/report" target="_blank" style="text-decoration: none;">
+            <div class="nav-item"><i class="fas fa-file-contract"></i> Reports</div>
+        </a>
+
+        <!-- Configuration only for Admin -->
+        {% if user == 'admin' %}
+        <a href="/config" style="text-decoration: none;">
+            <div class="nav-item"><i class="fas fa-cog"></i> Configuration</div>
+        </a>
+        {% endif %}
+
+        <a href="/logout" style="text-decoration: none; margin-top: auto;">
+            <div class="nav-item" style="color: var(--accent-red);"><i class="fas fa-sign-out-alt"></i> Logout</div>
+        </a>
+    </div>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <div class="top-bar">
+            <h2>Security Operations Center</h2>
+            <div class="status-indicator">
+                <i class="fas fa-circle"></i> Monitoring Active
+            </div>
+        </div>
+
+        <div class="dashboard-grid">
+            <!-- Stat Cards -->
+            <div class="stat-card">
+                <span class="stat-title">Total Logs Processed</span>
+                <span class="stat-value" id="total-logs">0</span>
+                <div class="stat-icon" style="color: var(--accent-blue)"><i class="fas fa-database"></i></div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-title">Security Alerts</span>
+                <span class="stat-value" id="total-alerts">0</span>
+                <div class="stat-icon" style="color: var(--accent-red)"><i class="fas fa-exclamation-triangle"></i></div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-title">DDoS Detected</span>
+                <span class="stat-value" id="ddos-count">0</span>
+                <div class="stat-icon" style="color: var(--accent-yellow)"><i class="fas fa-bolt"></i></div>
+            </div>
+            <div class="stat-card">
+                <span class="stat-title">Active Sources</span>
+                <span class="stat-value" id="active-src">0</span>
+                <div class="stat-icon" style="color: var(--accent-green)"><i class="fas fa-network-wired"></i></div>
+            </div>
+
+            <!-- Chart -->
+           <div class="chart-container">
+                <div class="panel-header">Traffic Anomaly Volume</div>
+                <div class="chart-body">
+                    <canvas id="trafficChart"></canvas>
+                </div>
+           </div> 
+
+            <!-- Alerts Table -->
+            <div class="table-container">
+                <div class="panel-header">
+                    <span>🚨 Recent Alerts</span>
+                </div>
+                <div class="table-scroll">
+                    <table id="alertTable">
+                        <thead>
+                            <tr>
+                                <th>TIME</th>
+                                <th>SEVERITY</th>
+                                <th>TYPE</th>
+                                <th>SOURCE</th>
+                                <th>DETAILS</th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Live Logs -->
+            <div class="log-container">
+                <div class="log-header">
+                    <span><i class="fas fa-terminal"></i> Live Connection Stream (conn.log)</span>
+                    <span style="font-size: 0.7em; opacity: 0.7;">TAIL -F MODE</span>
+                </div>
+                <div class="log-content" id="logFeed">
+                    <!-- Logs go here -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Counters
+        let stats = { logs: 0, alerts: 0, ddos: 0, sources: new Set() };
+        
+        // Chart
+        const ctx = document.getElementById('trafficChart').getContext('2d');
+        const chart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: Array(30).fill(''),
+                datasets: [{
+                    label: 'Alert Intensity',
+                    data: Array(30).fill(0),
+                    borderColor: '#7aa2f7',
+                    backgroundColor: 'rgba(122, 162, 247, 0.1)',
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: true,
+                    pointRadius: 0
+                }]
+            },
+        options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { 
+                        beginAtZero: true, 
+                        min: 0, // Force minimum to 0
+                        suggestedMax: 10,
+                        grid: { color: '#2c3046' }, 
+                        ticks: { color: '#787c99' } 
+                    },
+                    x: { display: false }
+                },
+                animation: false
+            }
+
+        });
+
+        // SSE Listener
+        const eventSource = new EventSource('/stream');
+        
+        eventSource.onmessage = function(e) {
+            const data = JSON.parse(e.data);
+            
+            if (data.type === "LOG") {
+                // Handle Raw Log
+                addLogEntry(data);
+                stats.logs++;
+                document.getElementById('total-logs').innerText = stats.logs;
+                if (data.src) {
+                    stats.sources.add(data.src);
+                    document.getElementById('active-src').innerText = stats.sources.size;
+                }
+            } else {
+                // Handle Alert
+                addAlert(data);
+                stats.alerts++;
+                document.getElementById('total-alerts').innerText = stats.alerts;
+                
+                let spikeValue = 5; // Default spike for ML/BruteForce
+                
+                if (data.type.includes("DDoS")) {
+                    stats.ddos++;
+                    document.getElementById('ddos-count').innerText = stats.ddos;
+                    spikeValue = 80; // Massive spike for DDoS!
+                } else if (data.type.includes("PortScan")) {
+                    spikeValue = 20; // Medium spike for Port Scans
+                }
+
+                // Send the custom spike value to the chart
+                updateChart(spikeValue); 
+            }
+        };
+
+
+        function addLogEntry(log) {
+            const container = document.getElementById('logFeed');
+            const row = document.createElement('div');
+            row.className = 'log-line';
+            row.innerHTML = `
+                <span class="log-time">${log.timestamp}</span>
+                <span class="log-proto">[${log.proto}]</span>
+                <span class="log-src">${log.src}</span>
+                <span class="log-arrow">➜</span>
+                <span class="log-dst">${log.dst}</span>
+                <span class="log-info">${log.service} | ${log.info}</span>
+            `;
+            container.insertBefore(row, container.firstChild);
+            if (container.children.length > 50) container.removeChild(container.lastChild);
+        }
+
+        function addAlert(alert) {
+            const tbody = document.querySelector('#alertTable tbody');
+            const row = document.createElement('tr');
+            row.className = 'flash';
+            
+            let badgeClass = 'badge-bruteforce';
+            let severity = 'MED';
+            
+            if (alert.type.includes('DDoS')) { badgeClass = 'badge-ddos'; severity = 'CRIT'; }
+            else if (alert.type.includes('PortScan')) { badgeClass = 'badge-portscan'; severity = 'LOW'; }
+
+            row.innerHTML = `
+                <td style="color: var(--text-secondary)">${alert.timestamp}</td>
+                <td><span class="badge ${badgeClass}">${severity}</span></td>
+                <td style="font-weight: 600; color: var(--text-primary)">${alert.type}</td>
+                <td style="font-family: monospace; color: var(--accent-blue)">${alert.src}</td>
+                <td style="color: var(--text-secondary)">${alert.subtype}</td>
+            `;
+
+            tbody.insertBefore(row, tbody.firstChild);
+            if (tbody.children.length > 20) tbody.removeChild(tbody.lastChild);
+        }
+
+        function updateChart(val) {
+            const currentData = chart.data.datasets[0].data;
+            currentData.shift();
+            
+            // Calculate new value
+            let newVal = currentData[currentData.length - 1] + val;
+            
+            // Decay logic
+            if (newVal > 0) {
+                 newVal -= 0.2; // Decay rate
+            }
+            
+            // Hard floor at 0 to prevent going below window
+            if (newVal < 0) newVal = 0;
+            
+            currentData.push(newVal);
+            chart.update();
+        }
+
+        // Decay chart automatically even if no alerts
+        setInterval(() => {
+             const currentData = chart.data.datasets[0].data;
+             if (currentData[currentData.length - 1] > 0) {
+                 updateChart(0);
+             }
+        }, 1000);
+    </script>
+</body>
+</html>

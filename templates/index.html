@@ -378,32 +378,59 @@
         });
 
         // SSE Listener
-        const eventSource = new EventSource('/stream');
+        // Global variable to track how big the attack is right now
+let currentAnomalyVolume = 0;
+
+// --- 1. THE LISTENER ---
+const eventSource = new EventSource('/stream');
+eventSource.onmessage = function(e) {
+    const data = JSON.parse(e.data);
+    
+    if (data.type === "LOG") {
+        addLogEntry(data);
+        stats.logs++;
+        document.getElementById('total-logs').innerText = stats.logs;
+        if (data.src) {
+            stats.sources.add(data.src);
+            document.getElementById('active-src').innerText = stats.sources.size;
+        }
+    } else {
+        // It's an Alert! Update stats...
+        addAlert(data);
+        stats.alerts++;
+        document.getElementById('total-alerts').innerText = stats.alerts;
         
-        eventSource.onmessage = function(e) {
-            const data = JSON.parse(e.data);
-            
-            if (data.type === "LOG") {
-                // Handle Raw Log
-                addLogEntry(data);
-                stats.logs++;
-                document.getElementById('total-logs').innerText = stats.logs;
-                if (data.src) {
-                    stats.sources.add(data.src);
-                    document.getElementById('active-src').innerText = stats.sources.size;
-                }
-            } else {
-                // Handle Alert
-                addAlert(data);
-                stats.alerts++;
-                document.getElementById('total-alerts').innerText = stats.alerts;
-                if (data.type.includes("DDoS")) {
-                    stats.ddos++;
-                    document.getElementById('ddos-count').innerText = stats.ddos;
-                }
-                updateChart(1); // Spike chart
-            }
-        };
+        // --- ADD TO THE VOLUME ---
+        if (data.type.includes("DDoS")) {
+            stats.ddos++;
+            document.getElementById('ddos-count').innerText = stats.ddos;
+            currentAnomalyVolume += 10; // Massive spike!
+        } else if (data.type.includes("PortScan")) {
+            currentAnomalyVolume += 5;  // Medium spike!
+        } else {
+            currentAnomalyVolume += 3;  // Small blip for BruteForce
+        }
+    }
+};
+
+// --- 2. THE CHART ANIMATOR ---
+// This runs once every second, updating the graph smoothly
+setInterval(() => {
+    // Keep the graph from breaking past the top (Max 10)
+    if (currentAnomalyVolume > 10) currentAnomalyVolume = 10;
+    
+    // Move the graph forward
+    const dataArray = chart.data.datasets[0].data;
+    dataArray.shift();                     // Remove oldest point on the left
+    dataArray.push(currentAnomalyVolume);  // Add the new spike on the right
+    chart.update();                        // Redraw the graph
+
+    // Slowly shrink the volume back down to zero (Decay)
+    if (currentAnomalyVolume > 0) {
+        currentAnomalyVolume -= 1.5; 
+        if (currentAnomalyVolume < 0) currentAnomalyVolume = 0;
+    }
+}, 1000);
 
         function addLogEntry(log) {
             const container = document.getElementById('logFeed');
@@ -444,32 +471,22 @@
             if (tbody.children.length > 20) tbody.removeChild(tbody.lastChild);
         }
 
-        function updateChart(val) {
-            const currentData = chart.data.datasets[0].data;
-            currentData.shift();
-            
-            // Calculate new value
-            let newVal = currentData[currentData.length - 1] + val;
-            
-            // Decay logic
-            if (newVal > 0) {
-                 newVal -= 0.2; // Decay rate
-            }
-            
-            // Hard floor at 0 to prevent going below window
-            if (newVal < 0) newVal = 0;
-            
-            currentData.push(newVal);
-            chart.update();
-        }
-
-        // Decay chart automatically even if no alerts
         setInterval(() => {
-             const currentData = chart.data.datasets[0].data;
-             if (currentData[currentData.length - 1] > 0) {
-                 updateChart(0);
-             }
-        }, 1000);
+    // Keep the graph from breaking past the top (Max 10)
+    if (currentAnomalyVolume > 10) currentAnomalyVolume = 10;
+    
+    // Move the graph forward
+    const dataArray = chart.data.datasets[0].data;
+    dataArray.shift();                     // Remove oldest point on the left
+    dataArray.push(currentAnomalyVolume);  // Add the new spike on the right
+    chart.update();                        // Redraw the graph
+
+    // Slowly shrink the volume back down to zero (Decay)
+    if (currentAnomalyVolume > 0) {
+        currentAnomalyVolume -= 1.5; 
+        if (currentAnomalyVolume < 0) currentAnomalyVolume = 0;
+    }
+}, 1000);
     </script>
 </body>
 </html>

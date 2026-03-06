@@ -22,6 +22,10 @@ CONFIG = {
     "WINDOW_SECONDS": 2.0,
     "DDoS_THRESHOLD_COUNT": 150,
     "CONFIDENCE_THRESHOLD": 0.60,
+    "PORT_SCAN_THRESHOLD": 15,    # Alert if >15 distinct ports are hit
+    "PORT_SCAN_WINDOW": 3.0,      # within a 3 second window
+    "IGNORE_PORTS": [53, 5353, 1900, 5355, 137, 138, 67, 68], # Ignore noisy background protocols (DNS, mDNS, SSDP, DHCP)
+    "IGNORE_BROADCAST": True      # Ignore multicast/broadcast chatter
 }
 
 # Global Queue & History
@@ -38,6 +42,41 @@ def calculate_file_hash(filepath):
         return sha256_hash.hexdigest()
     except:
         return "N/A (Live Stream)"
+
+# --- HEURISTIC TRACKERS ---
+
+class PortScanTracker:
+    def __init__(self):
+        # Structure: { src_ip: {"ports": {80, 443, 22}, "first_seen": timestamp} }
+        self.tracker = {}
+
+    def add_packet(self, src_ip, dst_port, timestamp):
+        if src_ip not in self.tracker:
+            self.tracker[src_ip] = {"ports": set([dst_port]), "first_seen": timestamp}
+        else:
+            self.tracker[src_ip]["ports"].add(dst_port)
+
+        tracked_ports = self.tracker[src_ip]["ports"]
+        
+        # Check if threshold is breached
+        if len(tracked_ports) > CONFIG["PORT_SCAN_THRESHOLD"]:
+            time_elapsed = timestamp - self.tracker[src_ip]["first_seen"]
+            if time_elapsed <= CONFIG["PORT_SCAN_WINDOW"]:
+                # Trigger alert and reset the tracker for this IP
+                del self.tracker[src_ip]
+                return f"Aggressive Scan: {len(tracked_ports)} ports in {time_elapsed:.1f}s"
+            else:
+                # Window expired but threshold just met, reset tracking window
+                self.tracker[src_ip] = {"ports": set([dst_port]), "first_seen": timestamp}
+        
+        return None
+
+    def cleanup(self, current_time):
+        """Removes old state to prevent memory leaks from benign traffic"""
+        stale_ips = [ip for ip, data in self.tracker.items() 
+                     if current_time - data["first_seen"] > CONFIG["PORT_SCAN_WINDOW"]]
+        for ip in stale_ips:
+            del self.tracker[ip]
 
 
 class TrafficWindow:
@@ -66,6 +105,7 @@ class TrafficWindow:
             return f"DDoS (Volumetric) - {total_count} pkts/2s"
         return None
 
+# --- ML LOADING & PROCESSING ---
 
 def load_models():
     try:
@@ -103,7 +143,10 @@ def start_nids_engine():
         return
 
     window = TrafficWindow()
+    scan_tracker = PortScanTracker()
     recent_specific_alerts = {}
+    
+    loop_counter = 0
 
     print("🚀 NIDS Engine Started. Monitoring conn.log...")
     try:
@@ -124,6 +167,7 @@ def start_nids_engine():
                 data = json.loads(line_str)
                 src = data.get("id.orig_h")
                 dst = data.get("id.resp_h")
+                dst_port = data.get("id.resp_p")  # Extract destination port for tracking
                 proto = data.get("proto")
                 service = data.get("service") or "unknown"
 
@@ -136,14 +180,55 @@ def start_nids_engine():
                     "service": service,
                     "info": f"{data.get('orig_bytes', 0)} bytes | {data.get('conn_state')}",
                 }
+                
+                # --- NOISE FILTERING ---
+                # Skip broadcast/multicast and noisy ports before adding to queue or ML
+                is_broadcast = dst and (str(dst).startswith("224.") or str(dst).startswith("ff02") or str(dst) == "255.255.255.255")
+                is_noisy_port = dst_port in CONFIG.get("IGNORE_PORTS", [])
+                
+                if (CONFIG.get("IGNORE_BROADCAST") and is_broadcast) or is_noisy_port:
+                    continue # Drop noisy background packets completely
+                
                 alert_queue.put(log_event)
 
                 if src in CONFIG["WHITELIST_IPS"]:
                     continue
 
                 now = time.time()
+                loop_counter += 1
+                
+                # Cleanup old scan tracker entries periodically to save memory
+                if loop_counter % 200 == 0:
+                    scan_tracker.cleanup(now)
 
-                # 1. ML First
+                # Cooldown check: prevent alerting on the same IP too frequently
+                if src in recent_specific_alerts and (now - recent_specific_alerts[src] < 5.0):
+                    # Still add to DDoS window to prevent floods from going unnoticed after cooldown
+                    window.add_packet(now, data.get("conn_state"))
+                    continue
+
+                # ==========================================
+                # LAYER 1: HEURISTICS (Port Scan Tracker)
+                # ==========================================
+                if dst_port is not None:
+                    scan_alert_msg = scan_tracker.add_packet(src, dst_port, now)
+                    if scan_alert_msg:
+                        alert = {
+                            "timestamp": time.strftime("%H:%M:%S"),
+                            "type": "PortScan",
+                            "subtype": scan_alert_msg,
+                            "src": src,
+                            "dst": "Multiple",
+                            "conf": "Heuristic 100%"
+                        }
+                        alert_queue.put(alert)
+                        alert_history.append(alert)
+                        recent_specific_alerts[src] = now
+                        continue  # Skip ML overhead if we already know it's a scan
+
+                # ==========================================
+                # LAYER 2: MACHINE LEARNING
+                # ==========================================
                 df = pd.DataFrame([data])
                 expected_cats = ["proto", "service", "conn_state", "history"]
                 for col in expected_cats:
@@ -153,14 +238,8 @@ def start_nids_engine():
                         df[col] = df[col].fillna("unknown")
 
                 drop_cols = [
-                    "ts",
-                    "uid",
-                    "id.orig_h",
-                    "id.orig_p",
-                    "id.resp_h",
-                    "id.resp_p",
-                    "local_orig",
-                    "local_resp",
+                    "ts", "uid", "id.orig_h", "id.orig_p", 
+                    "id.resp_h", "id.resp_p", "local_orig", "local_resp",
                 ]
                 df = df.drop(
                     columns=[c for c in drop_cols if c in df.columns], errors="ignore"
@@ -185,13 +264,10 @@ def start_nids_engine():
                     recent_specific_alerts[src] = now
                     continue
 
-                # 2. Update Window & Check DDoS
+                # ==========================================
+                # LAYER 3: DDoS WINDOW UPDATE & CHECK
+                # ==========================================
                 window.add_packet(now, data.get("conn_state"))
-
-                if src in recent_specific_alerts and (
-                    now - recent_specific_alerts[src] < 5.0
-                ):
-                    continue
 
                 ddos_alert = window.check_ddos()
                 if ddos_alert:
@@ -205,6 +281,7 @@ def start_nids_engine():
                     }
                     alert_queue.put(alert)
                     alert_history.append(alert)
+                    recent_specific_alerts[src] = now
 
             except json.JSONDecodeError:
                 pass
