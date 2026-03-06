@@ -22,15 +22,45 @@ CONFIG = {
     "WINDOW_SECONDS": 2.0,
     "DDoS_THRESHOLD_COUNT": 150,
     "CONFIDENCE_THRESHOLD": 0.60,
-    "PORT_SCAN_THRESHOLD": 15,    # Alert if >15 distinct ports are hit
-    "PORT_SCAN_WINDOW": 3.0,      # within a 3 second window
-    "IGNORE_PORTS": [53, 5353, 1900, 5355, 137, 138, 67, 68], # Ignore noisy background protocols (DNS, mDNS, SSDP, DHCP)
-    "IGNORE_BROADCAST": True      # Ignore multicast/broadcast chatter
+    "PORT_SCAN_THRESHOLD": 15,
+    "PORT_SCAN_WINDOW": 3.0,
+    "IGNORE_PORTS": [53, 5353, 1900, 5355, 137, 138, 67, 68],
+    "IGNORE_BROADCAST": True
 }
 
 # Global Queue & History
 alert_queue = queue.Queue()
 alert_history = deque(maxlen=1000)
+BANNED_IPS = set() # Track who we have already blocked
+
+# --- NEW: ACTIVE DEFENSE FIREWALL LOGIC ---
+'''def block_ip(ip):
+    """Instantly blocks an IP address at the system firewall level."""
+    if ip in CONFIG["WHITELIST_IPS"] or ip in BANNED_IPS or not ip:
+        return
+    try:
+        # '-I INPUT 1' inserts the rule at the very top of the firewall
+        subprocess.run(["iptables", "-I", "INPUT", "1", "-s", ip, "-j", "DROP"], check=True)
+        BANNED_IPS.add(ip)
+        print(f"\n[🛡️ IPS ENGAGED] Automatically blocked attacker IP: {ip}\n")
+    except Exception as e:
+        print(f"⚠️ IPS Warning - Failed to block {ip}. Are you running as root/sudo? Error: {e}")
+'''
+# --- NEW: ACTIVE DEFENSE FIREWALL LOGIC ---
+def block_ip(ip):
+    """Checks the firewall and blocks the IP if it isn't already blocked."""
+    if ip in CONFIG["WHITELIST_IPS"] or not ip:
+        return
+    try:
+        # 1. Check if the IP is ALREADY in iptables
+        check_rule = subprocess.run(["iptables", "-C", "INPUT", "-s", ip, "-j", "DROP"], stderr=subprocess.DEVNULL)
+        
+        # 2. If returncode is not 0, the rule does NOT exist yet, so we add it!
+        if check_rule.returncode != 0:
+            subprocess.run(["iptables", "-I", "INPUT", "1", "-s", ip, "-j", "DROP"], check=True)
+            print(f"\n[🛡️ IPS ENGAGED] Automatically blocked attacker IP: {ip}\n")
+    except Exception as e:
+        print(f"⚠️ IPS Warning - Failed to block {ip}. Error: {e}")
 
 
 def calculate_file_hash(filepath):
@@ -43,11 +73,8 @@ def calculate_file_hash(filepath):
     except:
         return "N/A (Live Stream)"
 
-# --- HEURISTIC TRACKERS ---
-
 class PortScanTracker:
     def __init__(self):
-        # Structure: { src_ip: {"ports": {80, 443, 22}, "first_seen": timestamp} }
         self.tracker = {}
 
     def add_packet(self, src_ip, dst_port, timestamp):
@@ -57,27 +84,21 @@ class PortScanTracker:
             self.tracker[src_ip]["ports"].add(dst_port)
 
         tracked_ports = self.tracker[src_ip]["ports"]
-        
-        # Check if threshold is breached
         if len(tracked_ports) > CONFIG["PORT_SCAN_THRESHOLD"]:
             time_elapsed = timestamp - self.tracker[src_ip]["first_seen"]
             if time_elapsed <= CONFIG["PORT_SCAN_WINDOW"]:
-                # Trigger alert and reset the tracker for this IP
+                volume = len(tracked_ports)
                 del self.tracker[src_ip]
-                return f"Aggressive Scan: {len(tracked_ports)} ports in {time_elapsed:.1f}s"
+                return f"Aggressive Scan: {volume} ports in {time_elapsed:.1f}s", volume
             else:
-                # Window expired but threshold just met, reset tracking window
                 self.tracker[src_ip] = {"ports": set([dst_port]), "first_seen": timestamp}
-        
-        return None
+        return None, 0
 
     def cleanup(self, current_time):
-        """Removes old state to prevent memory leaks from benign traffic"""
         stale_ips = [ip for ip, data in self.tracker.items() 
                      if current_time - data["first_seen"] > CONFIG["PORT_SCAN_WINDOW"]]
         for ip in stale_ips:
             del self.tracker[ip]
-
 
 class TrafficWindow:
     def __init__(self):
@@ -88,7 +109,6 @@ class TrafficWindow:
         self.timestamps.append({"t": timestamp, "state": state})
         if state == "S0":
             self.syn_count += 1
-
         while self.timestamps:
             if timestamp - self.timestamps[0]["t"] > CONFIG["WINDOW_SECONDS"]:
                 removed = self.timestamps.popleft()
@@ -101,11 +121,9 @@ class TrafficWindow:
         total_count = len(self.timestamps)
         if total_count > CONFIG["DDoS_THRESHOLD_COUNT"]:
             if self.syn_count / total_count > 0.5:
-                return f"DDoS (SYN Flood) - {total_count} pkts/2s"
-            return f"DDoS (Volumetric) - {total_count} pkts/2s"
-        return None
-
-# --- ML LOADING & PROCESSING ---
+                return f"DDoS (SYN Flood) - {total_count} pkts/2s", total_count
+            return f"DDoS (Volumetric) - {total_count} pkts/2s", total_count
+        return None, 0
 
 def load_models():
     try:
@@ -116,7 +134,6 @@ def load_models():
     except Exception as e:
         print(f"❌ Error loading models: {e}")
         return None, None, None
-
 
 def process_flow(df, rf, le, cols):
     try:
@@ -131,11 +148,9 @@ def process_flow(df, rf, le, cols):
 
         if max_prob < threshold:
             return "BENIGN"
-
         return label
     except:
         return "Unknown"
-
 
 def start_nids_engine():
     rf, le, cols = load_models()
@@ -145,10 +160,9 @@ def start_nids_engine():
     window = TrafficWindow()
     scan_tracker = PortScanTracker()
     recent_specific_alerts = {}
-    
     loop_counter = 0
 
-    print("🚀 NIDS Engine Started. Monitoring conn.log...")
+    print("🚀 NIDS/IPS Engine Started. Monitoring conn.log...")
     try:
         proc = subprocess.Popen(
             ["tail", "-F", "conn.log"], stdout=subprocess.PIPE, stderr=subprocess.PIPE
@@ -167,7 +181,7 @@ def start_nids_engine():
                 data = json.loads(line_str)
                 src = data.get("id.orig_h")
                 dst = data.get("id.resp_h")
-                dst_port = data.get("id.resp_p")  # Extract destination port for tracking
+                dst_port = data.get("id.resp_p")
                 proto = data.get("proto")
                 service = data.get("service") or "unknown"
 
@@ -181,13 +195,11 @@ def start_nids_engine():
                     "info": f"{data.get('orig_bytes', 0)} bytes | {data.get('conn_state')}",
                 }
                 
-                # --- NOISE FILTERING ---
-                # Skip broadcast/multicast and noisy ports before adding to queue or ML
                 is_broadcast = dst and (str(dst).startswith("224.") or str(dst).startswith("ff02") or str(dst) == "255.255.255.255")
                 is_noisy_port = dst_port in CONFIG.get("IGNORE_PORTS", [])
                 
                 if (CONFIG.get("IGNORE_BROADCAST") and is_broadcast) or is_noisy_port:
-                    continue # Drop noisy background packets completely
+                    continue 
                 
                 alert_queue.put(log_event)
 
@@ -197,53 +209,32 @@ def start_nids_engine():
                 now = time.time()
                 loop_counter += 1
                 
-                # Cleanup old scan tracker entries periodically to save memory
                 if loop_counter % 200 == 0:
                     scan_tracker.cleanup(now)
 
-                # Cooldown check: prevent alerting on the same IP too frequently
                 if src in recent_specific_alerts and (now - recent_specific_alerts[src] < 5.0):
-                    # Still add to DDoS window to prevent floods from going unnoticed after cooldown
                     window.add_packet(now, data.get("conn_state"))
                     continue
 
-                # ==========================================
-                # LAYER 1: HEURISTICS (Port Scan Tracker)
-                # ==========================================
+                # 1. HEURISTICS
                 if dst_port is not None:
-                    scan_alert_msg = scan_tracker.add_packet(src, dst_port, now)
+                    scan_alert_msg, scan_volume = scan_tracker.add_packet(src, dst_port, now)
                     if scan_alert_msg:
-                        alert = {
-                            "timestamp": time.strftime("%H:%M:%S"),
-                            "type": "PortScan",
-                            "subtype": scan_alert_msg,
-                            "src": src,
-                            "dst": "Multiple",
-                            "conf": "Heuristic 100%"
-                        }
+                        alert = {"timestamp": time.strftime("%H:%M:%S"), "type": "PortScan", "subtype": scan_alert_msg, "src": src, "dst": "Multiple", "conf": "Heuristic 100%", "volume": scan_volume}
                         alert_queue.put(alert)
                         alert_history.append(alert)
                         recent_specific_alerts[src] = now
-                        continue  # Skip ML overhead if we already know it's a scan
+                        block_ip(src) # Trigger IPS Action
+                        continue  
 
-                # ==========================================
-                # LAYER 2: MACHINE LEARNING
-                # ==========================================
+                # 2. ML
                 df = pd.DataFrame([data])
                 expected_cats = ["proto", "service", "conn_state", "history"]
                 for col in expected_cats:
-                    if col not in df.columns:
-                        df[col] = "unknown"
-                    else:
-                        df[col] = df[col].fillna("unknown")
+                    df[col] = df[col].fillna("unknown") if col in df.columns else "unknown"
 
-                drop_cols = [
-                    "ts", "uid", "id.orig_h", "id.orig_p", 
-                    "id.resp_h", "id.resp_p", "local_orig", "local_resp",
-                ]
-                df = df.drop(
-                    columns=[c for c in drop_cols if c in df.columns], errors="ignore"
-                )
+                drop_cols = ["ts", "uid", "id.orig_h", "id.orig_p", "id.resp_h", "id.resp_p", "local_orig", "local_resp"]
+                df = df.drop(columns=[c for c in drop_cols if c in df.columns], errors="ignore")
                 df.fillna(0, inplace=True)
                 df = pd.get_dummies(df, columns=expected_cats)
                 df = df.reindex(columns=cols, fill_value=0)
@@ -251,37 +242,22 @@ def start_nids_engine():
                 label = process_flow(df, rf, le, cols)
 
                 if label != "BENIGN":
-                    alert = {
-                        "timestamp": time.strftime("%H:%M:%S"),
-                        "type": label,
-                        "subtype": "ML Detection",
-                        "src": src,
-                        "dst": dst,
-                        "conf": "High",
-                    }
+                    alert = {"timestamp": time.strftime("%H:%M:%S"), "type": label, "subtype": "ML Detection", "src": src, "dst": dst, "conf": "High", "volume": 10}
                     alert_queue.put(alert)
                     alert_history.append(alert)
                     recent_specific_alerts[src] = now
+                    block_ip(src) # Trigger IPS Action
                     continue
 
-                # ==========================================
-                # LAYER 3: DDoS WINDOW UPDATE & CHECK
-                # ==========================================
+                # 3. DDoS
                 window.add_packet(now, data.get("conn_state"))
-
-                ddos_alert = window.check_ddos()
+                ddos_alert, ddos_volume = window.check_ddos()
                 if ddos_alert:
-                    alert = {
-                        "timestamp": time.strftime("%H:%M:%S"),
-                        "type": "DDoS",
-                        "subtype": ddos_alert,
-                        "src": src,
-                        "dst": dst,
-                        "conf": "100%",
-                    }
+                    alert = {"timestamp": time.strftime("%H:%M:%S"), "type": "DDoS", "subtype": ddos_alert, "src": src, "dst": dst, "conf": "100%", "volume": ddos_volume}
                     alert_queue.put(alert)
                     alert_history.append(alert)
                     recent_specific_alerts[src] = now
+                    block_ip(src) # Trigger IPS Action
 
             except json.JSONDecodeError:
                 pass

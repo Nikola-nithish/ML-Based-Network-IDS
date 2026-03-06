@@ -105,6 +105,7 @@ def config():
             ids_module.CONFIG["DDoS_THRESHOLD_COUNT"] = int(
                 request.form["ddos_threshold"]
             )
+            
             ids_module.CONFIG["CONFIDENCE_THRESHOLD"] = float(
                 request.form["confidence"]
             )
