@@ -169,6 +169,15 @@ def stream():
 
     return Response(event_stream(), mimetype="text/event-stream")
 
+# Add this route to app.py
+@app.route("/reset", methods=["POST"])
+@login_required
+def reset():
+    import os
+    os.system("sudo iptables -F")
+    ids_module.BANNED_IPS.clear()
+    ids_module.recent_specific_alerts.clear()
+    return jsonify({"status": "success", "message": "Firewall and Sensor Memory Reset!"})
 
 if __name__ == "__main__":
     print("🌍 Dashboard: http://localhost:5000")

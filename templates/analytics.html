@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Model Analytics - NIDS Sentinel</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            var(--bg-color): #1a1b26; --card-bg: #24283b; --text-primary: #a9b1d6;
+            --accent-blue: #7aa2f7; --accent-green: #9ece6a; --border-color: #414868;
+        }
+        body { background-color: #1a1b26; color: #a9b1d6; font-family: 'Segoe UI', Tahoma, sans-serif; padding: 40px; }
+        .container { max-width: 1000px; margin: 0 auto; }
+        h1 { color: #fff; border-bottom: 2px solid #414868; padding-bottom: 10px; }
+        
+        .metrics-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; margin-bottom: 40px; }
+        .metric-card { background: #24283b; padding: 20px; border-radius: 8px; text-align: center; border: 1px solid #414868;}
+        .metric-card h3 { margin: 0; font-size: 14px; color: #787c99; text-transform: uppercase; }
+        .metric-card .val { font-size: 32px; font-weight: bold; color: #9ece6a; margin-top: 10px; }
+
+        .content-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; }
+        .panel { background: #24283b; padding: 25px; border-radius: 8px; border: 1px solid #414868; }
+        .panel h2 { margin-top: 0; color: #7aa2f7; font-size: 18px; }
+
+        /* Confusion Matrix Table */
+        table { width: 100%; border-collapse: collapse; text-align: center; margin-top: 20px; }
+        th, td { padding: 15px; border: 1px solid #414868; }
+        th { background: #1f2335; color: #fff; }
+        .true-val { background: rgba(158, 206, 106, 0.1); color: #9ece6a; font-weight: bold; font-size: 20px; }
+        .false-val { background: rgba(247, 118, 142, 0.1); color: #f7768e; font-weight: bold; font-size: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <a href="/" style="color: #7aa2f7; text-decoration: none;"><i class="fas fa-arrow-left"></i> Back to Dashboard</a>
+        <h1><i class="fas fa-brain"></i> Random Forest Model Analytics</h1>
+        
+        <div class="metrics-grid">
+            <div class="metric-card"><h3>Accuracy</h3><div class="val">{{ metrics.accuracy }}%</div></div>
+            <div class="metric-card"><h3>F1 Score</h3><div class="val">{{ metrics.f1_score }}%</div></div>
+            <div class="metric-card"><h3>Precision</h3><div class="val">{{ metrics.precision }}%</div></div>
+            <div class="metric-card"><h3>Recall</h3><div class="val">{{ metrics.recall }}%</div></div>
+        </div>
+
+        <div class="content-grid">
+            <!-- Feature Importance Graph -->
+            <div class="panel">
+                <h2>Data & Model Relational Graph (Feature Importance)</h2>
+                <p style="font-size: 12px; color: #787c99;">Shows which network packet features the algorithm prioritizes when identifying threats.</p>
+                <canvas id="featureChart" height="250"></canvas>
+            </div>
+
+            <!-- Confusion Matrix -->
+            <div class="panel">
+                <h2>Confusion Matrix</h2>
+                <p style="font-size: 12px; color: #787c99;">Validates True Positives vs False Positives from the testing dataset.</p>
+                <table>
+                    <tr>
+                        <th></th>
+                        <th>Predicted Benign</th>
+                        <th>Predicted Attack</th>
+                    </tr>
+                    <tr>
+                        <th>Actual Benign</th>
+                        <td class="true-val">{{ cm[0][0] }}<br><span style="font-size: 10px; color:#787c99;">True Negative</span></td>
+                        <td class="false-val">{{ cm[0][1] }}<br><span style="font-size: 10px; color:#787c99;">False Positive</span></td>
+                    </tr>
+                    <tr>
+                        <th>Actual Attack</th>
+                        <td class="false-val">{{ cm[1][0] }}<br><span style="font-size: 10px; color:#787c99;">False Negative</span></td>
+                        <td class="true-val">{{ cm[1][1] }}<br><span style="font-size: 10px; color:#787c99;">True Positive</span></td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const ctx = document.getElementById('featureChart').getContext('2d');
+        const features = {{ features | safe }};
+        const importances = {{ importances | safe }};
+        
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: features,
+                datasets: [{
+                    label: 'Importance Weight',
+                    data: importances,
+                    backgroundColor: '#7aa2f7',
+                    borderRadius: 4
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: { grid: { color: '#414868' }, ticks: { color: '#a9b1d6' } },
+                    x: { grid: { display: false }, ticks: { color: '#a9b1d6' } }
+                }
+            }
+        });
+    </script>
+</body>
+</html>
