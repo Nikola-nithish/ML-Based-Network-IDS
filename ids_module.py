@@ -30,7 +30,6 @@ MODEL_PATH = "models/rf_model.pkl"
 LABEL_ENC_PATH = "models/label_encoder.pkl"
 COLS_PATH = "models/model_columns.pkl"
 
-# Dynamic Configuration
 CONFIG = {
     "WHITELIST_IPS": [get_host_ip(), "127.0.0.1", "::1"],
     "WINDOW_SECONDS": 2.0,
@@ -42,13 +41,11 @@ CONFIG = {
     "IGNORE_BROADCAST": True
 }
 
-# Global Queue & History
 alert_queue = queue.Queue()
 alert_history = deque(maxlen=1000)
 BANNED_IPS = set() 
 
 # --- SMART ACTIVE DEFENSE (IPS) ---
-# Modify the block_ip function to remove the delayed BANNED_IPS.add(ip):
 def block_ip(ip):
     if ip in CONFIG["WHITELIST_IPS"] or not ip:
         return
@@ -56,19 +53,10 @@ def block_ip(ip):
         check_rule = subprocess.run(["sudo", "iptables", "-C", "INPUT", "-s", ip, "-j", "DROP"], stderr=subprocess.DEVNULL)
         if check_rule.returncode != 0:
             subprocess.run(["sudo", "iptables", "-I", "INPUT", "1", "-s", ip, "-j", "DROP"], check=True)
+            BANNED_IPS.add(ip) 
             print(f"\n[🛡️ IPS ENGAGED] Automatically blocked attacker IP: {ip}\n")
     except Exception as e:
-        print(f"⚠️ IPS Warning - Failed to block {ip}. Error: {e}")
-
-def calculate_file_hash(filepath):
-    sha256_hash = hashlib.sha256()
-    try:
-        with open(filepath, "rb") as f:
-            for byte_block in iter(lambda: f.read(4096), b""):
-                sha256_hash.update(byte_block)
-        return sha256_hash.hexdigest()
-    except:
-        return "N/A (Live Stream)"
+        pass
 
 class PortScanTracker:
     def __init__(self):
@@ -151,8 +139,7 @@ def process_flow(df, rf, le, cols):
 
 def start_nids_engine():
     rf, le, cols = load_models()
-    if not rf:
-        return
+    if not rf: return
 
     window = TrafficWindow()
     scan_tracker = PortScanTracker()
@@ -161,22 +148,17 @@ def start_nids_engine():
 
     print(f"🚀 NIDS/IPS Engine Started.")
     print(f"🛡️  Auto-Whitelisted Host IP: {CONFIG['WHITELIST_IPS'][0]}")
-    print(f"📡 Monitoring conn.log...")
     
     try:
-        proc = subprocess.Popen(
-            ["tail", "-F", "conn.log"], stdout=subprocess.PIPE, stderr=subprocess.PIPE
-        )
+        proc = subprocess.Popen(["tail", "-F", "conn.log"], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
         while True:
             line = proc.stdout.readline()
-            if not line:
-                break
+            if not line: break
 
             try:
                 line_str = line.decode("utf-8").strip()
-                if not line_str:
-                    continue
+                if not line_str: continue
 
                 data = json.loads(line_str)
                 src = data.get("id.orig_h")
@@ -184,23 +166,16 @@ def start_nids_engine():
                 dst_port = data.get("id.resp_p")
                 proto = data.get("proto")
                 
-                # Use Zeek's true packet timestamp for accurate DDoS velocity tracking
+                # Get exact packet timestamp to calculate latency
                 packet_ts = float(data.get("ts", time.time()))
 
-                # 1. NOISE FILTER
                 is_broadcast = dst and (str(dst).startswith("224.") or str(dst).startswith("ff02") or str(dst) == "255.255.255.255")
                 if (CONFIG.get("IGNORE_BROADCAST") and is_broadcast) or (dst_port in CONFIG.get("IGNORE_PORTS", [])):
                     continue 
                 
-                # 2. HARD BLOCK: Instantly drop logs from banned IPs to stop UI flooding
-                if src in BANNED_IPS:
-                    continue
-
-                # 3. WHITELIST
-                if src in CONFIG["WHITELIST_IPS"]:
-                    continue
+                if src in BANNED_IPS: continue
+                if src in CONFIG["WHITELIST_IPS"]: continue
                 
-                # 4. SEND TO UI (Only clean, unbanned traffic reaches here)
                 log_event = {
                     "type": "LOG",
                     "timestamp": time.strftime("%H:%M:%S"),
@@ -214,15 +189,15 @@ def start_nids_engine():
 
                 now = time.time()
                 loop_counter += 1
-                if loop_counter % 200 == 0:
-                    scan_tracker.cleanup(now)
+                if loop_counter % 200 == 0: scan_tracker.cleanup(now)
 
-                # 5. ONGOING ATTACK TRACKING (Allows DDoS to trigger even if PortScan just fired)
                 if src in recent_specific_alerts and (now - recent_specific_alerts[src] < 5.0):
                     window.add_packet(packet_ts, data.get("conn_state"))
                     ddos_alert, ddos_volume = window.check_ddos()
                     if ddos_alert:
-                        alert = {"timestamp": time.strftime("%H:%M:%S"), "type": "DDoS", "subtype": ddos_alert, "src": src, "dst": dst, "conf": "100%", "volume": ddos_volume}
+                        # --- LATENCY CALCULATION ---
+                        latency_ms = round((time.time() - packet_ts) * 1000, 2)
+                        alert = {"timestamp": time.strftime("%H:%M:%S"), "type": "DDoS", "subtype": f"{ddos_alert} [Lat: {latency_ms}ms]", "src": src, "dst": dst, "conf": "100%", "volume": ddos_volume}
                         alert_queue.put(alert)
                         alert_history.append(alert)
                         recent_specific_alerts[src] = now
@@ -230,11 +205,11 @@ def start_nids_engine():
                         threading.Thread(target=block_ip, args=(src,)).start()
                     continue
 
-                # 6. HEURISTICS
                 if dst_port is not None:
                     scan_alert_msg, scan_volume = scan_tracker.add_packet(src, dst_port, now)
                     if scan_alert_msg:
-                        alert = {"timestamp": time.strftime("%H:%M:%S"), "type": "PortScan", "subtype": scan_alert_msg, "src": src, "dst": "Multiple", "conf": "100%", "volume": scan_volume}
+                        latency_ms = round((time.time() - packet_ts) * 1000, 2)
+                        alert = {"timestamp": time.strftime("%H:%M:%S"), "type": "PortScan", "subtype": f"{scan_alert_msg} [Lat: {latency_ms}ms]", "src": src, "dst": "Multiple", "conf": "100%", "volume": scan_volume}
                         alert_queue.put(alert)
                         alert_history.append(alert)
                         recent_specific_alerts[src] = now
@@ -242,11 +217,9 @@ def start_nids_engine():
                         threading.Thread(target=block_ip, args=(src,)).start() 
                         continue  
 
-                # 7. ML MODEL
                 df = pd.DataFrame([data])
                 expected_cats = ["proto", "service", "conn_state", "history"]
-                for col in expected_cats:
-                    df[col] = df[col].fillna("unknown") if col in df.columns else "unknown"
+                for col in expected_cats: df[col] = df[col].fillna("unknown") if col in df.columns else "unknown"
 
                 drop_cols = ["ts", "uid", "id.orig_h", "id.orig_p", "id.resp_h", "id.resp_p", "local_orig", "local_resp"]
                 df = df.drop(columns=[c for c in drop_cols if c in df.columns], errors="ignore")
@@ -257,7 +230,8 @@ def start_nids_engine():
                 label = process_flow(df, rf, le, cols)
 
                 if label != "BENIGN" and "DDoS" not in label:
-                    alert = {"timestamp": time.strftime("%H:%M:%S"), "type": label, "subtype": "ML Detection", "src": src, "dst": dst, "conf": "High", "volume": 10}
+                    latency_ms = round((time.time() - packet_ts) * 1000, 2)
+                    alert = {"timestamp": time.strftime("%H:%M:%S"), "type": label, "subtype": f"ML Detection [Lat: {latency_ms}ms]", "src": src, "dst": dst, "conf": "High", "volume": 10}
                     alert_queue.put(alert)
                     alert_history.append(alert)
                     recent_specific_alerts[src] = now
@@ -265,22 +239,17 @@ def start_nids_engine():
                     threading.Thread(target=block_ip, args=(src,)).start() 
                     continue
 
-                # 8. DDoS TRACKER
                 window.add_packet(packet_ts, data.get("conn_state"))
                 ddos_alert, ddos_volume = window.check_ddos()
                 if ddos_alert:
-                    alert = {"timestamp": time.strftime("%H:%M:%S"), "type": "DDoS", "subtype": ddos_alert, "src": src, "dst": dst, "conf": "100%", "volume": ddos_volume}
+                    latency_ms = round((time.time() - packet_ts) * 1000, 2)
+                    alert = {"timestamp": time.strftime("%H:%M:%S"), "type": "DDoS", "subtype": f"{ddos_alert} [Lat: {latency_ms}ms]", "src": src, "dst": dst, "conf": "100%", "volume": ddos_volume}
                     alert_queue.put(alert)
                     alert_history.append(alert)
                     recent_specific_alerts[src] = now
                     BANNED_IPS.add(src)
                     threading.Thread(target=block_ip, args=(src,)).start() 
 
-            except json.JSONDecodeError:
-                pass
-            except Exception as e:
-                print(f"Loop Error: {e}")
-
-    except Exception as e:
-        print(f"Critical NIDS Error: {e}")
-
+            except json.JSONDecodeError: pass
+            except Exception as e: pass
+    except Exception as e: print(f"Critical NIDS Error: {e}")

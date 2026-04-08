@@ -9,265 +9,58 @@
     <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
     <style>
         :root {
-            /* Wazuh / Elastic inspired Dark Theme */
-            --bg-color: #1a1b26; 
-            --sidebar-bg: #13141f;
-            --card-bg: #24283b;
-            --text-primary: #a9b1d6;
-            --text-secondary: #787c99;
-            --accent-blue: #7aa2f7;
-            --accent-red: #f7768e;
-            --accent-green: #9ece6a;
-            --accent-yellow: #e0af68;
-            --border-color: #414868;
-            --console-bg: #0f0f14;
-            --console-text: #00ff9d;
+            var(--bg-color): #1a1b26; --sidebar-bg: #13141f; --card-bg: #24283b;
+            --text-primary: #a9b1d6; --text-secondary: #787c99;
+            --accent-blue: #7aa2f7; --accent-red: #f7768e; --accent-green: #9ece6a; --accent-yellow: #e0af68;
+            --border-color: #414868; --console-bg: #0f0f14;
         }
 
-        body {
-            background-color: var(--bg-color);
-            color: var(--text-primary);
-            font-family: 'Inter', 'Segoe UI', Tahoma, sans-serif;
-            font-size: 13px; /* Scaled down base font to fix the "zoomed" feel */
-            margin: 0;
-            display: flex;
-            height: 100vh;
-            overflow: hidden;
-        }
+        body { background-color: #1a1b26; color: #a9b1d6; font-family: 'Inter', 'Segoe UI', Tahoma, sans-serif; font-size: 13px; margin: 0; display: flex; height: 100vh; overflow: hidden; }
 
-        /* --- SIDEBAR --- */
-        .sidebar {
-            width: 220px; /* Slightly slimmer */
-            background-color: var(--sidebar-bg);
-            border-right: 1px solid var(--border-color);
-            display: flex;
-            flex-direction: column;
-            padding: 20px;
-            flex-shrink: 0;
-        }
+        .sidebar { width: 220px; background-color: #13141f; border-right: 1px solid #414868; display: flex; flex-direction: column; padding: 20px; flex-shrink: 0; }
+        .logo { font-size: 1.2rem; font-weight: bold; color: #7aa2f7; margin-bottom: 30px; display: flex; align-items: center; gap: 10px; }
+        .nav-item { padding: 10px 15px; margin-bottom: 5px; border-radius: 6px; cursor: pointer; color: #787c99; transition: all 0.2s; display: flex; align-items: center; gap: 12px; font-size: 13px; }
+        .nav-item:hover, .nav-item.active { background-color: rgba(122, 162, 247, 0.1); color: #7aa2f7; }
 
-        .logo {
-            font-size: 1.2rem;
-            font-weight: bold;
-            color: var(--accent-blue);
-            margin-bottom: 30px;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .nav-item {
-            padding: 10px 15px;
-            margin-bottom: 5px;
-            border-radius: 6px;
-            cursor: pointer;
-            color: var(--text-secondary);
-            transition: all 0.2s;
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            font-size: 13px;
-        }
-
-        .nav-item:hover, .nav-item.active {
-            background-color: rgba(122, 162, 247, 0.1);
-            color: var(--accent-blue);
-        }
-
-        /* --- MAIN CONTENT AREA --- */
-        .main-content {
-            flex: 1;
-            padding: 15px 25px; /* Tighter padding */
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-        }
-
-        .top-bar {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 15px;
-            flex-shrink: 0;
-        }
-        
+        .main-content { flex: 1; padding: 15px 25px; overflow-y: auto; display: flex; flex-direction: column; }
+        .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; flex-shrink: 0; }
         .top-bar h2 { margin: 0; color: #fff; font-weight: 600; font-size: 1.4rem; }
+        .status-indicator { display: flex; align-items: center; gap: 8px; background: rgba(158, 206, 106, 0.1); color: #9ece6a; padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; }
 
-        .status-indicator {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            background: rgba(158, 206, 106, 0.1);
-            color: var(--accent-green);
-            padding: 5px 12px;
-            border-radius: 20px;
-            font-size: 12px;
-            font-weight: 600;
-        }
-
-        /* --- STATS ROW (Now 5 Columns to include IPS) --- */
-        .stats-container {
-            display: grid;
-            grid-template-columns: repeat(5, 1fr);
-            gap: 15px;
-            margin-bottom: 15px;
-            flex-shrink: 0;
-        }
-
-        .stat-card {
-            background-color: var(--card-bg);
-            padding: 15px;
-            border-radius: 8px;
-            border: 1px solid var(--border-color);
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-            position: relative;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-        }
-
-        .stat-title { color: var(--text-secondary); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
+        .stats-container { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin-bottom: 15px; flex-shrink: 0; }
+        .stat-card { background-color: #24283b; padding: 15px; border-radius: 8px; border: 1px solid #414868; display: flex; flex-direction: column; gap: 5px; position: relative; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .stat-title { color: #787c99; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; }
         .stat-value { font-size: 1.6rem; font-weight: 700; color: #fff; }
         .stat-icon { position: absolute; right: 15px; top: 15px; font-size: 1.4rem; opacity: 0.2; }
 
-        /* --- MIDDLE LAYOUT (Left: Chart+Table, Right: Topology+IPS Log) --- */
-        .middle-wrapper {
-            display: flex;
-            gap: 15px;
-            margin-bottom: 15px;
-            align-items: stretch;
-            flex: 1; 
-            min-height: 0; 
-        }
+        .middle-wrapper { display: flex; gap: 15px; margin-bottom: 15px; align-items: stretch; flex: 1; min-height: 0; }
+        .left-column { flex: 2; display: flex; flex-direction: column; gap: 15px; min-width: 0; min-height: 0; }
+        .right-column { flex: 1; display: flex; flex-direction: column; gap: 15px; min-width: 0; min-height: 0; }
 
-        .left-column {
-            flex: 2; /* 66% Width */
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-            min-width: 0; 
-            min-height: 0;
-        }
-
-        .right-column {
-            flex: 1; /* 33% Width */
-            display: flex;
-            flex-direction: column;
-            gap: 15px;
-            min-width: 0;
-            min-height: 0;
-        }
-
-        .panel {
-            background-color: var(--card-bg);
-            border-radius: 8px;
-            border: 1px solid var(--border-color);
-            display: flex;
-            flex-direction: column;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-            overflow: hidden;
-            min-height: 0;
-        }
-
-        .panel-header {
-            padding: 10px 15px;
-            border-bottom: 1px solid var(--border-color);
-            font-weight: 600;
-            font-size: 13px;
-            background-color: rgba(0,0,0,0.2);
-            color: #fff;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            flex-shrink: 0;
-        }
-
-        /* Chart Specifics */
-        .chart-body {
-            padding: 10px 15px;
-            position: relative;
-            height: 140px;
-            flex-shrink: 0;
-        }
-
-        /* Topology Specifics */
-        #threat-network {
-            flex: 1;
-            background-color: var(--console-bg);
-            outline: none;
-            min-height: 0;
-        }
-
-        /* Alerts Table Specifics */
-        .table-scroll {
-            flex: 1;
-            overflow-y: auto;
-            min-height: 0;
-        }
+        .panel { background-color: #24283b; border-radius: 8px; border: 1px solid #414868; display: flex; flex-direction: column; box-shadow: 0 4px 6px rgba(0,0,0,0.1); overflow: hidden; min-height: 0; }
+        .panel-header { padding: 10px 15px; border-bottom: 1px solid #414868; font-weight: 600; font-size: 13px; background-color: rgba(0,0,0,0.2); color: #fff; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+        
+        .chart-body { padding: 10px 15px; position: relative; height: 160px; flex-shrink: 0; }
+        #threat-network { flex: 1; background-color: #0f0f14; outline: none; min-height: 0; }
+        .table-scroll { flex: 1; overflow-y: auto; min-height: 0; }
         
         table { width: 100%; border-collapse: collapse; }
-        th { text-align: left; padding: 8px 15px; color: var(--text-secondary); font-size: 11px; font-weight: 700; text-transform: uppercase; position: sticky; top: 0; background: var(--card-bg); z-index: 1; border-bottom: 1px solid var(--border-color); }
-        td { padding: 8px 15px; border-bottom: 1px solid var(--border-color); font-size: 12px; }
+        th { text-align: left; padding: 8px 15px; color: #787c99; font-size: 11px; font-weight: 700; text-transform: uppercase; position: sticky; top: 0; background: #24283b; z-index: 1; border-bottom: 1px solid #414868; }
+        td { padding: 8px 15px; border-bottom: 1px solid #414868; font-size: 12px; }
         tr:hover { background-color: rgba(0,0,0,0.1); }
 
         .badge { padding: 3px 6px; border-radius: 4px; font-size: 10px; font-weight: 700; text-transform: uppercase; }
-        .badge-crit { background: rgba(247, 118, 142, 0.2); color: var(--accent-red); border: 1px solid var(--accent-red); }
-        .badge-med { background: rgba(224, 175, 104, 0.2); color: var(--accent-yellow); border: 1px solid var(--accent-yellow); }
-        .badge-low { background: rgba(122, 162, 247, 0.2); color: var(--accent-blue); border: 1px solid var(--accent-blue); }
-        .badge-action { background: transparent; color: var(--accent-red); border: 1px solid var(--accent-red); display: inline-flex; align-items: center; gap: 4px; }
+        .badge-crit { background: rgba(247, 118, 142, 0.2); color: #f7768e; border: 1px solid #f7768e; }
+        .badge-med { background: rgba(224, 175, 104, 0.2); color: #e0af68; border: 1px solid #e0af68; }
+        .badge-low { background: rgba(122, 162, 247, 0.2); color: #7aa2f7; border: 1px solid #7aa2f7; }
+        .badge-action { background: transparent; color: #f7768e; border: 1px solid #f7768e; display: inline-flex; align-items: center; gap: 4px; }
 
-        /* --- IPS LOG SPECIFICS --- */
-        .ips-list {
-            list-style: none;
-            padding: 10px;
-            margin: 0;
-            display: flex;
-            flex-direction: column;
-            gap: 6px;
-            font-family: 'Courier New', monospace;
-            font-size: 11px;
-        }
-
-        /* --- BOTTOM LOG CONSOLE --- */
-        .log-container {
-            background-color: var(--console-bg);
-            border-radius: 8px;
-            border: 1px solid var(--border-color);
-            display: flex;
-            flex-direction: column;
-            font-family: 'Courier New', monospace;
-            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
-            flex-shrink: 0; 
-        }
-
-        .log-header {
-            padding: 8px 15px;
-            background-color: #1f2335;
-            border-bottom: 1px solid var(--border-color);
-            color: var(--text-secondary);
-            font-size: 12px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-
-        .log-content {
-            height: 120px;
-            padding: 10px 15px;
-            overflow-y: auto;
-            font-size: 11px;
-            color: var(--text-secondary);
-        }
-
+        .ips-list { list-style: none; padding: 10px; margin: 0; display: flex; flex-direction: column; gap: 6px; font-family: 'Courier New', monospace; font-size: 11px; }
+        .log-container { background-color: #0f0f14; border-radius: 8px; border: 1px solid #414868; display: flex; flex-direction: column; font-family: 'Courier New', monospace; box-shadow: 0 4px 6px rgba(0,0,0,0.1); flex-shrink: 0; }
+        .log-header { padding: 8px 15px; background-color: #1f2335; border-bottom: 1px solid #414868; color: #787c99; font-size: 12px; display: flex; justify-content: space-between; align-items: center; }
+        .log-content { height: 120px; padding: 10px 15px; overflow-y: auto; font-size: 11px; color: #787c99; }
         .log-line { margin-bottom: 4px; border-bottom: 1px solid #1f2335; padding-bottom: 2px; display: flex; gap: 12px; }
-        .log-time { color: #565f89; min-width: 60px; }
-        .log-src { color: var(--accent-blue); min-width: 110px; }
-        .log-arrow { color: #565f89; }
-        .log-dst { color: var(--accent-yellow); min-width: 110px; }
-        .log-proto { color: #bb9af7; min-width: 40px; }
-        .log-info { color: #73daca; }
-
-        /* Animation */
+        
         .flash { animation: flash-anim 1s ease-out; }
         @keyframes flash-anim { 0% { background-color: rgba(247, 118, 142, 0.2); } 100% { background-color: transparent; } }
     </style>
@@ -276,176 +69,114 @@
     
     <!-- SIDEBAR -->
     <div class="sidebar">
-        <div class="logo">
-            <i class="fas fa-shield-alt"></i> NIDS Sentinel
+        <div class="logo"><i class="fas fa-shield-alt"></i> NIDS Sentinel</div>
+        <div style="padding: 0 10px 20px 10px; border-bottom: 1px solid #414868; margin-bottom: 20px;">
+            <div style="font-weight: bold; color: #a9b1d6; font-size: 14px;">{{ user|upper|default('ADMIN') }}</div>
+            <div style="font-size: 11px; color: #7aa2f7;">{{ role|default('Security Analyst') }}</div>
         </div>
-        
-        <!-- User Profile -->
-        <div style="padding: 0 10px 20px 10px; border-bottom: 1px solid var(--border-color); margin-bottom: 20px;">
-            <div style="font-weight: bold; color: var(--text-primary); font-size: 14px;">{{ user|upper|default('ADMIN') }}</div>
-            <div style="font-size: 11px; color: var(--accent-blue);">{{ role|default('Security Analyst') }}</div>
-        </div>
-
         <div class="nav-item active"><i class="fas fa-tachometer-alt"></i> Dashboard</div>
-        
-        <a href="/report" target="_blank" style="text-decoration: none;">
-            <div class="nav-item"><i class="fas fa-file-contract"></i> Reports</div>
-        </a>
-
+        <a href="/report" target="_blank" style="text-decoration: none;"><div class="nav-item"><i class="fas fa-file-contract"></i> Reports</div></a>
         {% if user == 'admin' %}
-        <a href="/config" style="text-decoration: none;">
-            <div class="nav-item"><i class="fas fa-cog"></i> Configuration</div>
-        </a>
+        <a href="/config" style="text-decoration: none;"><div class="nav-item"><i class="fas fa-cog"></i> Configuration</div></a>
         {% endif %}
-
-        <a href="/logout" style="text-decoration: none; margin-top: auto;">
-            <div class="nav-item" style="color: var(--accent-red);"><i class="fas fa-sign-out-alt"></i> Logout</div>
-        </a>
+        <a href="/logout" style="text-decoration: none; margin-top: auto;"><div class="nav-item" style="color: #f7768e;"><i class="fas fa-sign-out-alt"></i> Logout</div></a>
     </div>
 
     <!-- MAIN CONTENT -->
     <div class="main-content">
-        
         <div class="top-bar">
             <h2>Security Operations Center</h2>
-            <div class="status-indicator">
-                <i class="fas fa-circle"></i> Monitoring Active
-            </div>
+            <div class="status-indicator"><i class="fas fa-circle"></i> Monitoring Active</div>
         </div>
 
-        <!-- 1. STATS ROW (Now 5 columns) -->
         <div class="stats-container">
-            <div class="stat-card">
-                <span class="stat-title">Total Logs</span>
-                <span class="stat-value" id="total-logs">0</span>
-                <div class="stat-icon" style="color: var(--accent-blue)"><i class="fas fa-database"></i></div>
-            </div>
-            <div class="stat-card" style="border-left-color: var(--accent-red);">
-                <span class="stat-title">Security Alerts</span>
-                <span class="stat-value" id="total-alerts" style="color: var(--accent-red);">0</span>
-                <div class="stat-icon" style="color: var(--accent-red)"><i class="fas fa-exclamation-triangle"></i></div>
-            </div>
-            <div class="stat-card" style="border-left-color: var(--accent-yellow);">
-                <span class="stat-title">DDoS Detected</span>
-                <span class="stat-value" id="ddos-count" style="color: var(--accent-yellow);">0</span>
-                <div class="stat-icon" style="color: var(--accent-yellow)"><i class="fas fa-bolt"></i></div>
-            </div>
-            <!-- NEW: IPS Stats Card -->
-            <div class="stat-card" style="border-left-color: var(--accent-red); background-color: rgba(247, 118, 142, 0.05);">
-                <span class="stat-title">Threats Blocked</span>
-                <span class="stat-value" id="blocked-count" style="color: var(--accent-red);">0</span>
-                <div class="stat-icon" style="color: var(--accent-red)"><i class="fas fa-shield-virus"></i></div>
-            </div>
-            <div class="stat-card" style="border-left-color: var(--accent-green);">
-                <span class="stat-title">Active Sources</span>
-                <span class="stat-value" id="active-src">0</span>
-                <div class="stat-icon" style="color: var(--accent-green)"><i class="fas fa-network-wired"></i></div>
-            </div>
+            <div class="stat-card"><span class="stat-title">Total Logs</span><span class="stat-value" id="total-logs">0</span><div class="stat-icon" style="color: #7aa2f7"><i class="fas fa-database"></i></div></div>
+            <div class="stat-card" style="border-left-color: #f7768e;"><span class="stat-title">Security Alerts</span><span class="stat-value" id="total-alerts" style="color: #f7768e;">0</span><div class="stat-icon" style="color: #f7768e"><i class="fas fa-exclamation-triangle"></i></div></div>
+            <div class="stat-card" style="border-left-color: #e0af68;"><span class="stat-title">DDoS Detected</span><span class="stat-value" id="ddos-count" style="color: #e0af68;">0</span><div class="stat-icon" style="color: #e0af68"><i class="fas fa-bolt"></i></div></div>
+            <div class="stat-card" style="border-left-color: #f7768e; background-color: rgba(247, 118, 142, 0.05);"><span class="stat-title">Threats Blocked</span><span class="stat-value" id="blocked-count" style="color: #f7768e;">0</span><div class="stat-icon" style="color: #f7768e"><i class="fas fa-shield-virus"></i></div></div>
+            <div class="stat-card" style="border-left-color: #9ece6a;"><span class="stat-title">Active Sources</span><span class="stat-value" id="active-src">0</span><div class="stat-icon" style="color: #9ece6a"><i class="fas fa-network-wired"></i></div></div>
         </div>
 
-        <!-- 2. MIDDLE LAYOUT -->
         <div class="middle-wrapper">
-            
-            <!-- Left Column (Chart + Alerts Table) -->
             <div class="left-column">
                 
-                <!-- Chart -->
+                <!-- NEW DUAL CHART -->
                 <div class="panel">
-                    <div class="panel-header"><i class="fas fa-chart-area"></i> Traffic Anomaly Volume</div>
+                    <div class="panel-header">
+                        <span><i class="fas fa-chart-line"></i> Attack Induction vs. Model Detection</span>
+                        <span style="font-size: 10px; font-weight: normal; color: #787c99;">Measures Detection Latency</span>
+                    </div>
                     <div class="chart-body">
                         <canvas id="trafficChart"></canvas>
                     </div>
                 </div>
 
-                <!-- Alerts Table -->
                 <div class="panel" style="flex: 1;">
-                    <div class="panel-header"><i class="fas fa-bell"></i> Recent Alerts</div>
+                    <div class="panel-header"><span><i class="fas fa-bell"></i> Recent Alerts</span></div>
                     <div class="table-scroll">
                         <table id="alertTable">
-                            <thead>
-                                <tr>
-                                    <th>TIME</th>
-                                    <th>SEVERITY</th>
-                                    <th>TYPE</th>
-                                    <th>SOURCE</th>
-                                    <th>DETAILS</th>
-                                    <th>ACTION</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <!-- Alerts inject here -->
-                            </tbody>
+                            <thead><tr><th>TIME</th><th>SEVERITY</th><th>TYPE</th><th>SOURCE</th><th>DETAILS & LATENCY</th><th>ACTION</th></tr></thead>
+                            <tbody></tbody>
                         </table>
                     </div>
                 </div>
-
             </div>
 
-            <!-- Right Column (Topology + IPS Log) -->
             <div class="right-column">
-                
-                <!-- Threat Topology -->
                 <div class="panel" style="flex: 1;">
-                    <div class="panel-header"><i class="fas fa-project-diagram"></i> Live Threat Topology</div>
+                    <div class="panel-header"><span><i class="fas fa-project-diagram"></i> Live Threat Topology</span></div>
                     <div id="threat-network"></div>
                 </div>
 
-                <!-- NEW: IPS Prevention Log -->
                 <div class="panel" style="height: 150px; flex-shrink: 0;">
-                    <div class="panel-header" style="background-color: rgba(247, 118, 142, 0.1); color: var(--accent-red);">
-                        <i class="fas fa-shield-alt"></i> IPS Prevention Log
-                    </div>
+                    <div class="panel-header" style="background-color: rgba(247, 118, 142, 0.1); color: #f7768e;"><span><i class="fas fa-shield-alt"></i> IPS Prevention Log</span></div>
                     <div class="table-scroll">
-                        <ul class="ips-list" id="ips-log">
-                            <li style="color: var(--text-secondary); text-align: center; margin-top: 10px; font-style: italic;">Awaiting firewall activity...</li>
-                        </ul>
+                        <ul class="ips-list" id="ips-log"><li style="color: #787c99; text-align: center; margin-top: 10px; font-style: italic;">Awaiting firewall activity...</li></ul>
                     </div>
                 </div>
-
             </div>
-
         </div>
 
-        <!-- 3. BOTTOM ROW (Live Logs) -->
         <div class="log-container">
             <div class="log-header">
                 <span><i class="fas fa-terminal"></i> Live Connection Stream (conn.log)</span>
-                <span style="font-size: 10px; opacity: 0.7; border: 1px solid var(--border-color); padding: 2px 6px; border-radius: 4px;">TAIL -F MODE</span>
+                <span style="font-size: 10px; opacity: 0.7; border: 1px solid #414868; padding: 2px 6px; border-radius: 4px;">TAIL -F MODE</span>
             </div>
-            <div class="log-content" id="logFeed">
-                <!-- Logs inject here -->
-            </div>
+            <div class="log-content" id="logFeed"></div>
         </div>
-
     </div>
 
-    <!-- --- JAVASCRIPT --- -->
     <script>
-        // Counters
         let stats = { logs: 0, alerts: 0, ddos: 0, sources: new Set(), blocked: new Set() };
         let currentAnomalyVolume = 0;
+        let lastLogCount = 0;
         
-        // 1. Chart.js Setup
+        // --- NEW DUAL-LINE CHART ---
         const ctx = document.getElementById('trafficChart').getContext('2d');
         const chart = new Chart(ctx, {
             type: 'line',
             data: {
                 labels: Array(30).fill(''),
-                datasets: [{
-                    label: 'Alert Intensity',
-                    data: Array(30).fill(0),
-                    borderColor: '#7aa2f7',
-                    backgroundColor: 'rgba(122, 162, 247, 0.1)',
-                    borderWidth: 2,
-                    tension: 0.4,
-                    fill: true,
-                    pointRadius: 0
-                }]
+                datasets: [
+                    {
+                        label: 'Attack Ingress (Logs/sec)',
+                        data: Array(30).fill(0),
+                        borderColor: '#7aa2f7',
+                        backgroundColor: 'rgba(122, 162, 247, 0.1)',
+                        borderWidth: 2, tension: 0.3, fill: true, pointRadius: 0
+                    },
+                    {
+                        label: 'Model Detection Spike',
+                        data: Array(30).fill(0),
+                        borderColor: '#f7768e',
+                        backgroundColor: 'rgba(247, 118, 142, 0.2)',
+                        borderWidth: 2, tension: 0.3, fill: true, pointRadius: 0
+                    }
+                ]
             },
             options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: { legend: { display: false } },
+                responsive: true, maintainAspectRatio: false,
+                plugins: { legend: { display: true, position: 'top', labels: {color: '#a9b1d6', boxWidth: 12} } },
                 scales: {
                     y: { beginAtZero: true, min: 0, suggestedMax: 10, grid: { color: '#2c3046' }, ticks: { color: '#787c99', font: {size: 10} } },
                     x: { display: false }
@@ -454,15 +185,10 @@
             }
         });
 
-        // 2. Vis.js Threat Topology Setup
-        const nodes = new vis.DataSet([
-            { id: 'server', label: 'NIDS Sentinel\n(Defending)', color: '#9ece6a', font: {color: 'white', size: 12}, shape: 'hexagon' }
-        ]);
+        // Vis.js Threat Topology
+        const nodes = new vis.DataSet([{ id: 'server', label: 'NIDS Sentinel\n(Defending)', color: '#9ece6a', font: {color: 'white', size: 12}, shape: 'hexagon' }]);
         const edges = new vis.DataSet([]);
-        const network = new vis.Network(document.getElementById('threat-network'), { nodes, edges }, {
-            physics: { stabilization: false, repulsion: { centralGravity: 0.2, springLength: 150, nodeDistance: 100 } },
-            edges: { smooth: true, width: 2 }
-        });
+        const network = new vis.Network(document.getElementById('threat-network'), { nodes, edges }, { physics: { stabilization: false, repulsion: { centralGravity: 0.2, springLength: 150, nodeDistance: 100 } }, edges: { smooth: true, width: 2 } });
 
         function drawAttackNode(attackerIp, attackType) {
             if (!nodes.get(attackerIp)) {
@@ -473,19 +199,11 @@
             }
         }
 
-        // 3. Helper Functions to Update UI
         function addLogEntry(log) {
             const container = document.getElementById('logFeed');
             const row = document.createElement('div');
             row.className = 'log-line';
-            row.innerHTML = `
-                <span class="log-time">${log.timestamp}</span>
-                <span class="log-proto">[${log.proto}]</span>
-                <span class="log-src">${log.src}</span>
-                <span class="log-arrow">➜</span>
-                <span class="log-dst">${log.dst}</span>
-                <span class="log-info">${log.service} | ${log.info}</span>
-            `;
+            row.innerHTML = `<span style="color: #565f89; min-width: 60px;">${log.timestamp}</span><span style="color: #bb9af7; min-width: 40px;">[${log.proto}]</span><span style="color: #7aa2f7; min-width: 110px;">${log.src}</span><span style="color: #565f89;">➜</span><span style="color: #e0af68; min-width: 110px;">${log.dst}</span><span style="color: #73daca;">${log.service} | ${log.info}</span>`;
             container.insertBefore(row, container.firstChild);
             if (container.children.length > 50) container.removeChild(container.lastChild);
         }
@@ -494,90 +212,69 @@
             const tbody = document.querySelector('#alertTable tbody');
             const row = document.createElement('tr');
             row.className = 'flash';
+            let badgeClass = 'badge-low'; let severity = 'MED';
+            if (alert.type.includes('DDoS')) { badgeClass = 'badge-crit'; severity = 'CRIT'; } else if (alert.type.includes('PortScan')) { badgeClass = 'badge-med'; severity = 'LOW'; }
             
-            let badgeClass = 'badge-low';
-            let severity = 'MED';
-            
-            if (alert.type.includes('DDoS')) { badgeClass = 'badge-crit'; severity = 'CRIT'; }
-            else if (alert.type.includes('PortScan')) { badgeClass = 'badge-med'; severity = 'LOW'; }
+            // Highlight Latency
+            let detailsHtml = alert.subtype.replace(/\[Lat: (.*?)ms\]/, '<span style="color: #f7768e; font-weight:bold;">[Latency: $1 ms]</span>');
 
-            row.innerHTML = `
-                <td style="color: var(--text-secondary)">${alert.timestamp}</td>
-                <td><span class="badge ${badgeClass}">${severity}</span></td>
-                <td style="font-weight: 600; color: var(--text-primary)">${alert.type}</td>
-                <td style="font-family: monospace; color: var(--accent-blue)">${alert.src}</td>
-                <td style="color: var(--text-secondary)">${alert.subtype}</td>
-                <td><span class="badge badge-action"><i class="fas fa-ban"></i> Blocked</span></td>
-            `;
-
+            row.innerHTML = `<td style="color: #787c99">${alert.timestamp}</td><td><span class="badge ${badgeClass}">${severity}</span></td><td style="font-weight: 600; color: #a9b1d6">${alert.type}</td><td style="font-family: monospace; color: #7aa2f7">${alert.src}</td><td style="color: #787c99">${detailsHtml}</td><td><span class="badge badge-action"><i class="fas fa-ban"></i> Blocked</span></td>`;
             tbody.insertBefore(row, tbody.firstChild);
             if (tbody.children.length > 20) tbody.removeChild(tbody.lastChild);
         }
 
-        // 4. SSE Listener
         const eventSource = new EventSource('/stream');
         eventSource.onmessage = function(e) {
             const data = JSON.parse(e.data);
-            
             if (data.type === "LOG") {
                 addLogEntry(data);
                 stats.logs++;
                 document.getElementById('total-logs').innerText = stats.logs;
-                if (data.src) {
-                    stats.sources.add(data.src);
-                    document.getElementById('active-src').innerText = stats.sources.size;
-                }
+                if (data.src) { stats.sources.add(data.src); document.getElementById('active-src').innerText = stats.sources.size; }
             } else {
                 addAlert(data);
                 stats.alerts++;
                 document.getElementById('total-alerts').innerText = stats.alerts;
-                
-                if (data.type.includes("DDoS")) {
-                    stats.ddos++;
-                    document.getElementById('ddos-count').innerText = stats.ddos;
-                    currentAnomalyVolume += 10; 
-                } else if (data.type.includes("PortScan")) {
-                    currentAnomalyVolume += 5;  
-                } else {
-                    currentAnomalyVolume += 3;  
-                }
+                if (data.type.includes("DDoS")) { stats.ddos++; document.getElementById('ddos-count').innerText = stats.ddos; currentAnomalyVolume += 15; } else if (data.type.includes("PortScan")) { currentAnomalyVolume += 8; } else { currentAnomalyVolume += 5; }
                 
                 drawAttackNode(data.src, data.type); 
 
-                // --- NEW: Update IPS Firewall Logs ---
                 if (!stats.blocked.has(data.src)) {
                     stats.blocked.add(data.src);
                     document.getElementById('blocked-count').innerText = stats.blocked.size;
-                    
                     const ipsLog = document.getElementById('ips-log');
-                    if (stats.blocked.size === 1) ipsLog.innerHTML = ""; // Clear placeholder
-                    
+                    if (stats.blocked.size === 1) ipsLog.innerHTML = ""; 
                     const li = document.createElement('li');
                     li.className = 'flash';
-                    li.innerHTML = `
-                        <span style="color: var(--text-secondary)">[${data.timestamp}]</span> 
-                        <i class="fas fa-ban" style="color: var(--accent-red); margin: 0 5px;"></i> 
-                        <span style="color: var(--accent-red); font-weight: bold;">FW_DROP</span> 
-                        <span style="color: #565f89; margin: 0 5px;">➜</span> 
-                        <span style="color: #fff; font-weight: bold;">${data.src}</span>
-                    `;
+                    li.innerHTML = `<span style="color: #787c99">[${data.timestamp}]</span> <i class="fas fa-ban" style="color: #f7768e; margin: 0 5px;"></i> <span style="color: #f7768e; font-weight: bold;">FW_DROP</span> <span style="color: #565f89; margin: 0 5px;">➜</span> <span style="color: #fff; font-weight: bold;">${data.src}</span>`;
                     ipsLog.insertBefore(li, ipsLog.firstChild);
                 }
             }
         };
 
-        // 5. Chart Decay Loop
+        // --- NEW DUAL CHART UPDATE LOOP ---
         setInterval(() => {
-            if (currentAnomalyVolume > 10) currentAnomalyVolume = 10;
-            const dataArray = chart.data.datasets[0].data;
-            dataArray.shift();
-            dataArray.push(currentAnomalyVolume);
+            // 1. Calculate Traffic Rate (Logs per second)
+            let currentTrafficRate = stats.logs - lastLogCount;
+            lastLogCount = stats.logs;
+
+            if (currentAnomalyVolume > 15) currentAnomalyVolume = 15;
+            
+            const trafficData = chart.data.datasets[0].data;
+            const detectData = chart.data.datasets[1].data;
+            
+            // Push Blue Line (Traffic Rate)
+            trafficData.shift();
+            trafficData.push(currentTrafficRate);
+            
+            // Push Red Line (Detection Spike)
+            detectData.shift();
+            detectData.push(currentAnomalyVolume);
+            
             chart.update();
 
-            if (currentAnomalyVolume > 0) {
-                currentAnomalyVolume -= 1.5; 
-                if (currentAnomalyVolume < 0) currentAnomalyVolume = 0;
-            }
+            // Decay the Red detection spike
+            if (currentAnomalyVolume > 0) { currentAnomalyVolume -= 2.0; if (currentAnomalyVolume < 0) currentAnomalyVolume = 0; }
         }, 1000);
     </script>
 </body>

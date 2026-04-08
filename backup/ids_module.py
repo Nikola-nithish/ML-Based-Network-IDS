@@ -17,6 +17,7 @@ LABEL_ENC_PATH = "models/label_encoder.pkl"
 COLS_PATH = "models/model_columns.pkl"
 
 # Dynamic Configuration
+
 CONFIG = {
     "WHITELIST_IPS": ["10.106.222.64", "127.0.0.1", "::1"],
     "WINDOW_SECONDS": 2.0,
